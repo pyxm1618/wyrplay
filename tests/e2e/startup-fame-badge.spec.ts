@@ -122,6 +122,8 @@ test("homepage badge marquee is server-rendered below footer with twelve primary
     await expect(image).toHaveAttribute("alt", badge.alt);
     await expect(image).toHaveAttribute("width", badge.width);
     await expect(image).toHaveAttribute("height", badge.height);
+    await expect(image).toHaveAttribute("loading", "lazy");
+    await expect(image).toHaveAttribute("decoding", "async");
   }
 
   const betterLaunchLink = page.locator(betterLaunchBadgeSelector);

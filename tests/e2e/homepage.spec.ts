@@ -665,3 +665,81 @@ test("finder filters remain available on the dedicated Finder route", async ({ p
   await clearBtn.click();
   await expect(page).toHaveURL(/\/find-questions$/);
 });
+
+test("homepage desktop highlights keep cover aspect ratio and unclipped footers", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+  await expect(page.locator("[data-home-ready=true]")).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+
+  const checks = await page.evaluate(() => {
+    const cards = Array.from(document.querySelectorAll<HTMLElement>(".highlight-card"));
+    return cards.map((card) => {
+      const cardRect = card.getBoundingClientRect();
+      const footer = card.querySelector<HTMLElement>(".highlight-footer");
+      const arrow = card.querySelector<HTMLElement>(".round-arrow");
+      const img = card.querySelector<HTMLImageElement>("img");
+      const footerRect = footer?.getBoundingClientRect();
+      const arrowRect = arrow?.getBoundingClientRect();
+      return {
+        footerFitsCard: footerRect ? footerRect.bottom <= cardRect.bottom + 1 : false,
+        arrowFitsCard: arrowRect ? arrowRect.bottom <= cardRect.bottom + 1 : false,
+        imgObjectFit: img ? getComputedStyle(img).objectFit : null,
+      };
+    });
+  });
+
+  expect(checks).toHaveLength(3);
+  for (const card of checks) {
+    expect(card.footerFitsCard).toBe(true);
+    expect(card.arrowFitsCard).toBe(true);
+    expect(card.imgObjectFit).toBe("cover");
+  }
+});
+
+test("homepage mobile statistics do not overlap community section and vote error banner stays in flow", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.route("**/api/wyr/kids-vote**", (route) =>
+    route.fulfill({ status: 500, json: { error: "Temporary outage" } }),
+  );
+  await page.route("**/api/wyr/vote**", (route) =>
+    route.fulfill({ status: 500, json: { error: "Temporary outage" } }),
+  );
+
+  await page.goto("/");
+  await expect(page.locator("[data-home-ready=true]")).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+
+  const alert = page.locator("#play .home-vote-error[role=alert]");
+  await expect(alert).toBeVisible();
+
+  const layout = await page.evaluate(() => {
+    const titleBox = document.querySelector(".hero-title-img")!.getBoundingClientRect();
+    const summaryBox = document.querySelector("#play .vote-summary")!.getBoundingClientRect();
+    const alertBox = document.querySelector("#play .home-vote-error")!.getBoundingClientRect();
+    const statsBox = document.querySelector("#statistics")!.getBoundingClientRect();
+    const communityBox = document.querySelector("#community")!.getBoundingClientRect();
+    const statItems = Array.from(document.querySelectorAll("#statistics .statistic")).map((el) =>
+      el.getBoundingClientRect(),
+    );
+    return {
+      noOverflow: document.documentElement.scrollWidth <= window.innerWidth + 1,
+      alertBelowTitle: alertBox.top >= titleBox.bottom - 1,
+      alertBelowSummary: alertBox.top >= summaryBox.bottom - 1,
+      alertWithinViewport: alertBox.left >= 0 && alertBox.right <= window.innerWidth + 1,
+      statsAboveCommunity: statsBox.bottom <= communityBox.top + 1,
+      allStatsInsideSection: statItems.every((r) => r.bottom <= statsBox.bottom + 1),
+    };
+  });
+
+  expect(layout.noOverflow).toBe(true);
+  expect(layout.alertBelowTitle).toBe(true);
+  expect(layout.alertBelowSummary).toBe(true);
+  expect(layout.alertWithinViewport).toBe(true);
+  expect(layout.statsAboveCommunity).toBe(true);
+  expect(layout.allStatsInsideSection).toBe(true);
+});

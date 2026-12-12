@@ -7,12 +7,14 @@ export function HomeArt({
   height,
   className = "",
   sizes,
+  priority = false,
 }: {
   src: string;
   width: number;
   height: number;
   className?: string;
   sizes: string;
+  priority?: boolean;
 }) {
   return (
     <Image
@@ -20,9 +22,9 @@ export function HomeArt({
       width={width}
       height={height}
       sizes={sizes}
+      priority={priority}
       alt=""
       className={`art-crop ${className}`}
-      unoptimized
     />
   );
 }

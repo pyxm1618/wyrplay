@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
-import { getQuestionsByCollection } from "@/modules/would-you-rather";
+import {
+  getQuestionsByCollection,
+  projectKidsQuestionsForClient,
+} from "@/modules/would-you-rather";
 
 import { LandingPage } from "@/components/landing/landing-page";
 import { Breadcrumbs } from "@/components/navigation/breadcrumbs";
@@ -100,7 +103,9 @@ export default async function SegmentPage({ params }: SegmentPageProps) {
       {route === "/would-you-rather-questions-for-kids" ? (
         <>
           {/* Keep Kids ad-free until verified child-directed advertising protection is explicitly authorized. */}
-          <KidsRouteShell questions={getQuestionsByCollection("kids")} />
+          <KidsRouteShell
+            questions={projectKidsQuestionsForClient(getQuestionsByCollection("kids"))}
+          />
         </>
       ) : (
         <main>
