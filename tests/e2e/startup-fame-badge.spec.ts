@@ -73,9 +73,30 @@ const EXPECTED_BADGES = [
     width: "150",
     height: "48",
   },
+  {
+    href: "https://launchkiwi.com/p/wyr-play",
+    src: "https://launchkiwi.com/badge-light.svg",
+    alt: "Featured on LaunchKiwi",
+    width: "198",
+    height: "62",
+  },
+  {
+    href: "https://saascubes.com",
+    src: "https://saascubes.com/images/badges/badge-light.png",
+    alt: "Listed on SaaS Cubes",
+    width: "175",
+    height: "54",
+  },
+  {
+    href: "https://launchbuck.com/p/wyrplay",
+    src: "https://launchbuck.com/badges/card-light.png",
+    alt: "WYRPlay — Featured on LaunchBuck",
+    width: "190",
+    height: "58",
+  },
 ] as const;
 
-test("homepage badge marquee is server-rendered below footer with nine primary badges in order", async ({
+test("homepage badge marquee is server-rendered below footer with twelve primary badges in order", async ({
   browser,
 }) => {
   const context = await browser.newContext({ javaScriptEnabled: false });
@@ -87,7 +108,7 @@ test("homepage badge marquee is server-rendered below footer with nine primary b
   await expect(page.locator(viewportSelector)).toBeVisible();
 
   const primaryLinks = page.locator(`${primaryGroupSelector} > a`);
-  await expect(primaryLinks).toHaveCount(9);
+  await expect(primaryLinks).toHaveCount(12);
 
   for (const [index, badge] of EXPECTED_BADGES.entries()) {
     const link = primaryLinks.nth(index);
@@ -143,11 +164,11 @@ test("marquee is a single seamless row with non-focusable cloned groups", async 
 
   for (const clone of await page.locator(cloneGroupSelector).all()) {
     await expect(clone).toHaveAttribute("aria-hidden", "true");
-    await expect(clone.locator("> a")).toHaveCount(9);
-    await expect(clone.locator("> a[tabindex='-1']")).toHaveCount(9);
+    await expect(clone.locator("> a")).toHaveCount(12);
+    await expect(clone.locator("> a[tabindex='-1']")).toHaveCount(12);
   }
-  await expect(page.locator(`${viewportSelector} a[tabindex='-1']`)).toHaveCount(27);
-  await expect(page.locator(`${viewportSelector} a`)).toHaveCount(36);
+  await expect(page.locator(`${viewportSelector} a[tabindex='-1']`)).toHaveCount(36);
+  await expect(page.locator(`${viewportSelector} a`)).toHaveCount(48);
 
   const layout = await page.evaluate(() => {
     const track = document.querySelector<HTMLElement>("[data-home-badge-marquee='track']")!;
@@ -235,7 +256,7 @@ test("prefers-reduced-motion disables animation and hides cloned groups", async 
   await page.goto("/");
 
   await expect(page.locator(primaryGroupSelector)).toBeVisible();
-  await expect(page.locator(`${primaryGroupSelector} > a`)).toHaveCount(9);
+  await expect(page.locator(`${primaryGroupSelector} > a`)).toHaveCount(12);
   await expect(page.locator(cloneGroupSelector)).toHaveCount(3);
 
   const reduced = await page.evaluate(() => {

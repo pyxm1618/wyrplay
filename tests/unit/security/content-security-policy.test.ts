@@ -28,6 +28,9 @@ describe("buildContentSecurityPolicy", () => {
     expect(imageDirective).toContain("https://www.codehype.ai");
     expect(imageDirective).toContain("https://www.founder.best");
     expect(imageDirective).toContain("https://assets.bestsky.tools");
+    expect(imageDirective).toContain("https://launchkiwi.com");
+    expect(imageDirective).toContain("https://saascubes.com");
+    expect(imageDirective).toContain("https://launchbuck.com");
   });
 
   it("admits only enabled third-party analytics and Turnstile origins", () => {
