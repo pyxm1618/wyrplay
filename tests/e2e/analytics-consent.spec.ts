@@ -313,7 +313,11 @@ test("legacy consent key in localStorage is safely cleaned and does not authoriz
   page,
 }) => {
   await page.addInitScript(() => {
-    localStorage.setItem("creat-web:analytics-consent:v1", "granted");
+    // Only seed the top-level document so same-origin CMP/ad iframes do not re-seed
+    // localStorage after the main frame's consent adapter has already cleaned it.
+    if (window === window.top) {
+      localStorage.setItem("creat-web:analytics-consent:v1", "granted");
+    }
   });
 
   const requests: string[] = [];

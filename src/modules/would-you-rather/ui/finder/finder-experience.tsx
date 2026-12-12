@@ -235,7 +235,14 @@ export function FinderExperience({
     } catch {
       // Storage may be unavailable in restricted browsing modes; proceed with navigation.
     }
-    router.push(questionPoolUrl(print ? "/print" : "/play", pool, present));
+    const targetUrl = questionPoolUrl(print ? "/print" : "/play", pool, present);
+    if (print) {
+      // Crossing from AdSense-enabled Finder to ad-free Print requires a full document reload
+      // so the advertising runtime and CSP do not carry over into Print.
+      window.location.assign(targetUrl);
+      return;
+    }
+    router.push(targetUrl);
   }
 
   function popularSearch(value: (typeof popularSearches)[number][1]) {

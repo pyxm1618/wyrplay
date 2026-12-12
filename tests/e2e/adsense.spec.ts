@@ -353,3 +353,208 @@ test("spoofed prefetch headers do not bypass document security headers", async (
     expect(response.headers()["content-security-policy"]).toContain("object-src 'none'");
   }
 });
+
+test("Finder -> Print, Play -> Print, and Print -> Finder enforce document boundary isolation (P2-01)", async ({
+  page,
+}) => {
+  // 1. Finder -> Print via Print action button must perform full document navigation
+  await page.goto("/find-questions");
+  await expect(page.locator(scriptSelector)).toHaveCount(1);
+  const finderToPrintDocs: string[] = [];
+  page.on("request", (req) => {
+    if (req.resourceType() === "document" && req.frame() === page.mainFrame()) {
+      finderToPrintDocs.push(req.url());
+    }
+  });
+
+  await Promise.all([
+    page.waitForURL(/\/print(?:\?|$)/),
+    page
+      .getByRole("button", { name: /^Print/ })
+      .first()
+      .click(),
+  ]);
+  expect(finderToPrintDocs.some((u) => u.includes("/print"))).toBe(true);
+  await expect(page.locator(scriptSelector)).toHaveCount(0);
+  await expect(page.locator(cmpScriptSelector)).toHaveCount(0);
+
+  // 2. Print -> Finder via Back link must reload document so Finder gets fresh nonce + AdSense/CMP
+  const printToFinderDocs: string[] = [];
+  page.on("request", (req) => {
+    if (req.resourceType() === "document" && req.frame() === page.mainFrame()) {
+      printToFinderDocs.push(req.url());
+    }
+  });
+  await Promise.all([
+    page.waitForURL(/\/find-questions/),
+    page.locator('a[href^="/find-questions"]').first().click(),
+  ]);
+  expect(printToFinderDocs.some((u) => u.includes("/find-questions"))).toBe(true);
+  await expect(page.locator(scriptSelector)).toHaveCount(1);
+  await expect(page.locator(cmpScriptSelector)).toHaveCount(1);
+
+  // 3. Play -> Print link must perform full document navigation and drop AdSense/CMP runtime
+  await page.goto("/play?set=59,60");
+  await expect(page.locator(scriptSelector)).toHaveCount(1);
+  const playToPrintDocs: string[] = [];
+  page.on("request", (req) => {
+    if (req.resourceType() === "document" && req.frame() === page.mainFrame()) {
+      playToPrintDocs.push(req.url());
+    }
+  });
+  await Promise.all([
+    page.waitForURL(/\/print(?:\?|$)/),
+    page.locator('a[href^="/print"]').first().click(),
+  ]);
+  expect(playToPrintDocs.some((u) => u.includes("/print"))).toBe(true);
+  await expect(page.locator(scriptSelector)).toHaveCount(0);
+  await expect(page.locator(cmpScriptSelector)).toHaveCount(0);
+});
+
+test("Kids TFAT ad slot enforces full consent lifecycle, non-personalized lock, retry after push failure, and single-push guard (P2-02)", async ({
+  page,
+}) => {
+  await page.route(siteCodeUrl, (route) =>
+    route.fulfill({ status: 200, contentType: "application/javascript", body: "" }),
+  );
+  await page.route(cmpScriptUrl, (route) =>
+    route.fulfill({ status: 200, contentType: "application/javascript", body: "" }),
+  );
+
+  await page.addInitScript(() => {
+    let attempts = 0;
+    let successfulPushes = 0;
+    const queue = [] as unknown[] & {
+      pauseAdRequests?: number;
+      requestNonPersonalizedAds?: number;
+    };
+    const originalPush = queue.push.bind(queue);
+    queue.push = (...args: unknown[]) => {
+      attempts += 1;
+      // Simulate transient first push failure to prove pushedRef does not brick retry
+      if (attempts === 1) {
+        throw new Error("Simulated transient adsbygoogle push error");
+      }
+      successfulPushes += 1;
+      return originalPush(...args);
+    };
+    (window as unknown as { adsbygoogle: unknown }).adsbygoogle = queue;
+    (
+      window as unknown as { __kidsPushStats: () => { attempts: number; successfulPushes: number } }
+    ).__kidsPushStats = () => ({ attempts, successfulPushes });
+  });
+
+  await page.goto("/would-you-rather-questions-for-kids");
+  await expect(page.locator('[data-kids-tfat-ad="true"] ins.adsbygoogle')).toHaveCount(1);
+
+  // 1. Pre-consent: paused, child-directed lock active, zero push attempts
+  const preConsent = await page.evaluate(() => ({
+    pause: (window as unknown as { __wyrplay_ad_pause_state?: number }).__wyrplay_ad_pause_state,
+    childDirected: (window as unknown as { __wyrplay_ad_child_directed?: number })
+      .__wyrplay_ad_child_directed,
+    npa: (window as unknown as { adsbygoogle?: { requestNonPersonalizedAds?: number } }).adsbygoogle
+      ?.requestNonPersonalizedAds,
+    stats: (
+      window as unknown as { __kidsPushStats: () => { attempts: number; successfulPushes: number } }
+    ).__kidsPushStats(),
+  }));
+  expect(preConsent).toEqual({
+    pause: 1,
+    childDirected: 1,
+    npa: 1,
+    stats: { attempts: 0, successfulPushes: 0 },
+  });
+
+  const fireConsent = async (adStatus: number) => {
+    await page.evaluate((status) => {
+      window.googlefc = window.googlefc || {};
+      window.googlefc.ConsentModePurposeStatusEnum = {
+        UNKNOWN: 0,
+        GRANTED: 1,
+        DENIED: 2,
+        NOT_APPLICABLE: 3,
+        NOT_CONFIGURED: 4,
+      };
+      window.googlefc.getGoogleConsentModeValues = () => ({
+        adStoragePurposeConsentStatus: status,
+        adUserDataPurposeConsentStatus: status,
+        adPersonalizationPurposeConsentStatus: status,
+        analyticsStoragePurposeConsentStatus: 2,
+      });
+      const queue = (window.googlefc.callbackQueue = window.googlefc.callbackQueue || []);
+      for (const item of queue) {
+        if (item && typeof item === "object" && "CONSENT_MODE_DATA_READY" in item) {
+          (item as { CONSENT_MODE_DATA_READY: () => void }).CONSENT_MODE_DATA_READY();
+        }
+      }
+    }, adStatus);
+  };
+
+  // 2. First consent grant hits simulated push failure -> attempts=1, successfulPushes=0
+  await fireConsent(1);
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        (
+          window as unknown as {
+            __kidsPushStats: () => { attempts: number; successfulPushes: number };
+          }
+        ).__kidsPushStats(),
+      ),
+    )
+    .toEqual({ attempts: 1, successfulPushes: 0 });
+
+  // 3. Consent withdraws then grants again -> retries cleanly and succeeds once
+  await fireConsent(2);
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => (window as unknown as { __wyrplay_ad_pause_state?: number }).__wyrplay_ad_pause_state,
+      ),
+    )
+    .toBe(1);
+
+  await fireConsent(3); // NOT_APPLICABLE
+  await expect
+    .poll(() =>
+      page.evaluate(() => ({
+        pause: (window as unknown as { __wyrplay_ad_pause_state?: number })
+          .__wyrplay_ad_pause_state,
+        npa: (window as unknown as { adsbygoogle?: { requestNonPersonalizedAds?: number } })
+          .adsbygoogle?.requestNonPersonalizedAds,
+        stats: (
+          window as unknown as {
+            __kidsPushStats: () => { attempts: number; successfulPushes: number };
+          }
+        ).__kidsPushStats(),
+      })),
+    )
+    .toEqual({ pause: 0, npa: 1, stats: { attempts: 2, successfulPushes: 1 } });
+
+  // 4. Subsequent consent revocation re-pauses without duplicate push
+  await fireConsent(2);
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => (window as unknown as { __wyrplay_ad_pause_state?: number }).__wyrplay_ad_pause_state,
+      ),
+    )
+    .toBe(1);
+  await fireConsent(1);
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => (window as unknown as { __wyrplay_ad_pause_state?: number }).__wyrplay_ad_pause_state,
+      ),
+    )
+    .toBe(0);
+  const finalStats = await page.evaluate(() =>
+    (
+      window as unknown as {
+        __kidsPushStats: () => { attempts: number; successfulPushes: number };
+      }
+    ).__kidsPushStats(),
+  );
+  expect(finalStats).toEqual({ attempts: 2, successfulPushes: 1 });
+  await expect(page.locator("#creat-web-clarity")).toHaveCount(0);
+});

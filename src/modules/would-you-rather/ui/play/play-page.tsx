@@ -1,7 +1,7 @@
 "use client";
 /* eslint-disable @next/next/no-img-element -- Original local illustration. */
 import { Suspense, useCallback, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import Link from "next/link";
+import { DocumentBoundaryLink as Link } from "@/components/navigation/document-boundary-link";
 import { useSearchParams, useRouter } from "next/navigation";
 import type { Question } from "../../types";
 import { finderSessionKey, resolveQuestionPool, questionPoolUrl } from "../../domain/play-session";

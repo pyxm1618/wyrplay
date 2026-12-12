@@ -31,14 +31,14 @@ export function KidsAdSlot() {
   useEffect(() => {
     setAdSenseChildDirectedMode(true);
     if (consent.advertising !== "granted" || pushedRef.current) return;
-    pushedRef.current = true;
 
     try {
       const queue = (window.adsbygoogle = window.adsbygoogle ?? []);
       queue.requestNonPersonalizedAds = 1;
       queue.push({});
+      pushedRef.current = true;
     } catch {
-      // AdSense script may reject duplicate or blocked fills; fail silently without breaking UI
+      // Keep pushedRef false so a transient push failure does not permanently prevent retry
     }
   }, [consent.advertising]);
 

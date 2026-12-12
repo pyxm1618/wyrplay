@@ -131,13 +131,13 @@ for (const vp of viewports) {
         await expect(page.locator(formalHeaderSelector)).toHaveCount(1);
       }
 
-      // Assert that the only document navigation is the intentional transition to the Kids route
-      // (which requires a fresh document to receive dynamic nonce-based AdSense CSP),
-      // and all other subsequent navigations remain strictly client-side SPA.
+      // Cross-document policy boundaries reload:
+      // Home (general_adsense) -> Kids (kids_tfat) -> Find (general_adsense) -> Print (no_ads) -> Leaderboards (general_adsense) -> Home (SPA)
       expect(documentRequests).toEqual([
         "GET http://127.0.0.1:3000/would-you-rather-questions-for-kids",
         "GET http://127.0.0.1:3000/find-questions",
-        "GET http://127.0.0.1:3000/",
+        "GET http://127.0.0.1:3000/print",
+        "GET http://127.0.0.1:3000/leaderboards",
       ]);
       console.log(
         `[PROD-VP ${vp.name}] Successfully verified navigation chain with intentional Kids document request!`,

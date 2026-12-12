@@ -11,7 +11,7 @@ import {
   useRef,
 } from "react";
 import { flushSync } from "react-dom";
-import Link from "next/link";
+import { DocumentBoundaryLink as Link } from "@/components/navigation/document-boundary-link";
 import { useSearchParams } from "next/navigation";
 import type { FeaturedCollectionKey, Occasion, Question } from "../../types";
 import { resolveQuestionPool } from "../../domain/question-pool";

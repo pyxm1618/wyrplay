@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { DocumentBoundaryLink as Link } from "@/components/navigation/document-boundary-link";
 import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
 import {
