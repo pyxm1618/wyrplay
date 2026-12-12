@@ -11,7 +11,7 @@ Production origin: `https://www.wyrplay.com`.
 ## Current stack
 
 - Bun 1.4.4
-- Next.js 16.4.1 / React 19.2.8
+- Next.js 16.4.6 / React 19.2.8
 - TypeScript 5.9.3
 - PostgreSQL + Drizzle ORM
 - Better Auth 1.6.25
