@@ -69,6 +69,9 @@ export function buildContentSecurityPolicy(input: ContentSecurityPolicyInput): s
         "https://www.codehype.ai",
         "https://www.founder.best",
         "https://assets.bestsky.tools",
+        "https://launchkiwi.com",
+        "https://saascubes.com",
+        "https://launchbuck.com",
         "data:",
         "blob:",
         ...(input.analytics.ga4

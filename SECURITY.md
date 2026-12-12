@@ -49,6 +49,6 @@ Do not mark an issue resolved until the relevant automated gates and targeted re
   - **Rationale:** GitHub Advisory Database withdrew this advisory on 2026-10-23 as not practically exploitable, and no patched `braces` version was published.
   - **Review criteria:** Remove `--ignore=GHSA-vfj7-8cjw-p6xm` once `bun audit` no longer reports the withdrawn advisory or upstream tooling drops `braces <= 3.0.3`.
 
-Previous ignore `GHSA-cjq9-62q9-8jv4` (`next < 16.3.8`) was removed after upgrading `next` and `eslint-config-next` to `16.4.5` (which also resolves Next.js advisories `<= 16.4.4`), alongside minimal security overrides for `cross-spawn@7.1.1` and `ws@8.23.0`.
+Previous ignore `GHSA-cjq9-62q9-8jv4` (`next < 16.3.8`) was removed after upgrading `next` and `eslint-config-next` to `16.4.6` (which also resolves Next.js advisories `<= 16.4.4`), alongside minimal security overrides for `cross-spawn@7.1.2` and `ws@8.23.2`.
 
 Every temporary `--ignore` flag in `verify:supply-chain` must be documented here with affected scope, compensating controls, and explicit removal criteria, and must be re-reviewed on each dependency upgrade or monthly security check.
