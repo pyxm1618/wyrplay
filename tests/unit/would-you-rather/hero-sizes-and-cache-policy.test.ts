@@ -2,6 +2,11 @@ import { expect, it } from "vitest";
 import nextConfig from "@/../next.config";
 import fs from "node:fs";
 import path from "node:path";
+import {
+  getQuestionsByCollection,
+  isKidsCollectionQuestion,
+  projectKidsQuestionsForClient,
+} from "@/modules/would-you-rather";
 
 const ALLOWED_STATIC_IMAGE_PREFIXES = [
   "/home-art/",
@@ -118,4 +123,21 @@ it("homepage page.tsx does not preload bold font to avoid mobile LCP bandwidth c
     "utf-8",
   );
   expect(pageContent).not.toContain("roboto-condensed-bold.woff2");
+});
+
+it("HomeArt uses Next.js image optimization rather than shipping unoptimized 1000px hero pet assets", () => {
+  const homeArtContent = fs.readFileSync(
+    path.resolve(process.cwd(), "src/modules/would-you-rather/ui/home-art.tsx"),
+    "utf-8",
+  );
+  expect(homeArtContent).not.toContain("unoptimized");
+});
+
+it("projectKidsQuestionsForClient preserves all 318 Kids questions and strips unused metadata", () => {
+  const kidsQuestions = getQuestionsByCollection("kids");
+  const projected = projectKidsQuestionsForClient(kidsQuestions);
+
+  expect(projected).toHaveLength(kidsQuestions.length);
+  expect(projected.every(isKidsCollectionQuestion)).toBe(true);
+  expect(JSON.stringify(projected).length).toBeLessThan(JSON.stringify(kidsQuestions).length);
 });

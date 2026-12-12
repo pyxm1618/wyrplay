@@ -235,7 +235,7 @@ export function KidsChoicePanels({
                 questionId={questionId}
                 mode={option === "A" ? "option-a" : "option-b"}
                 alt={option === "A" ? a : b}
-                sizes="(max-width: 640px) 100vw, (max-width: 1024px) 100vw, 1400px"
+                sizes="(max-width: 640px) 92vw, (max-width: 1024px) 84vw, 820px"
               />
             </div>
           ) : (

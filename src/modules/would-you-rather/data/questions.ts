@@ -389,6 +389,30 @@ export function projectQuestionsForClient(questions: readonly Question[]): reado
 }
 
 /**
+ * Slim RSC -> Client boundary projection specifically for the Kids collection route.
+ * Retains every field required by `KidsPage`, `isKidsCollectionQuestion`, age filters,
+ * topic motifs, and `DuelArena`, while omitting unused general-finder metadata.
+ */
+export function projectKidsQuestionsForClient(questions: readonly Question[]): readonly Question[] {
+  return questions.map((question) => ({
+    id: question.id,
+    question: question.question,
+    optionA: question.optionA,
+    optionB: question.optionB,
+    ageGroups: question.ageGroups,
+    relationships: [],
+    occasions: [],
+    tones: [],
+    topics: question.topics,
+    suitability: question.suitability,
+    reviewStatus: question.reviewStatus,
+    primaryCollection: question.primaryCollection,
+    ageBands: question.ageBands,
+    safety: question.safety,
+  }));
+}
+
+/**
  * QUESTIONS_DATABASE 导出供调用方兼容
  */
 export const QUESTIONS_DATABASE: readonly Question[] = LOADED_QUESTIONS;

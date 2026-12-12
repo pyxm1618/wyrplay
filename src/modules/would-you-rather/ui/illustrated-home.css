@@ -3078,3 +3078,179 @@
     line-height: calc(var(--home-unit) * 24);
   }
 }
+
+/* Homepage UI & responsive closeout fixes: highlights clipping/aspect ratio,
+   mobile statistics grid overlap, vote error banner positioning, mobile pet card
+   legibility, and soft edge blending for desktop hero corner illustrations. */
+.illustrated-home img.highlight-image {
+  display: block;
+  width: 100%;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.illustrated-home .hero:has(.home-vote-error) {
+  height: auto;
+  min-height: calc(var(--home-unit) * 572);
+  padding-bottom: calc(var(--home-unit) * 16);
+}
+
+.illustrated-home .home-vote-error-overlay {
+  position: static;
+  left: auto;
+  top: auto;
+  transform: none;
+  width: min(100%, 460px);
+  margin: 8px auto 0;
+  padding: 6px 12px;
+  border-radius: 10px;
+  background: #fff5f5;
+  border: 1px solid #fecaca;
+  color: #991b1b;
+  font-size: 12px;
+  line-height: 1.4;
+  text-align: center;
+  box-shadow: 0 2px 8px rgba(153, 27, 27, 0.08);
+  z-index: 4;
+}
+
+.illustrated-home .home-vote-error-overlay button {
+  margin-left: 6px;
+  font-weight: 700;
+  color: #7f1d1d;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+@media (min-width: 601px) {
+  .illustrated-home img.highlight-image {
+    height: calc(var(--home-unit) * 73);
+  }
+  .illustrated-home .highlight-title {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+  }
+  .illustrated-home .hero-cloud-left {
+    -webkit-mask-image:
+      linear-gradient(to right, #000 0%, #000 72%, transparent 100%),
+      linear-gradient(to bottom, transparent 0%, #000 18%, #000 84%, transparent 100%);
+    -webkit-mask-composite: source-in;
+    mask-image:
+      linear-gradient(to right, #000 0%, #000 72%, transparent 100%),
+      linear-gradient(to bottom, transparent 0%, #000 18%, #000 84%, transparent 100%);
+    mask-composite: intersect;
+  }
+  .illustrated-home .hero-cloud-right {
+    -webkit-mask-image:
+      linear-gradient(to left, #000 0%, #000 72%, transparent 100%),
+      linear-gradient(to bottom, transparent 0%, #000 18%, #000 86%, transparent 100%);
+    -webkit-mask-composite: source-in;
+    mask-image:
+      linear-gradient(to left, #000 0%, #000 72%, transparent 100%),
+      linear-gradient(to bottom, transparent 0%, #000 18%, #000 86%, transparent 100%);
+    mask-composite: intersect;
+  }
+  .illustrated-home .hero-boy {
+    -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 88%, transparent 100%);
+    mask-image: linear-gradient(to bottom, #000 0%, #000 88%, transparent 100%);
+  }
+  .illustrated-home .hero-girl {
+    -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 86%, transparent 100%);
+    mask-image: linear-gradient(to bottom, #000 0%, #000 86%, transparent 100%);
+  }
+  .illustrated-home .hero-doodles-right {
+    -webkit-mask-image: linear-gradient(
+      to right,
+      transparent 0%,
+      #000 12%,
+      #000 84%,
+      transparent 100%
+    );
+    mask-image: linear-gradient(to right, transparent 0%, #000 12%, #000 84%, transparent 100%);
+  }
+}
+
+@media (min-width: 779px) {
+  .illustrated-home .highlights-section {
+    height: auto;
+    min-height: calc(var(--home-unit) * 240);
+    padding-bottom: calc(var(--home-unit) * 32);
+  }
+  .illustrated-home .highlight-card {
+    height: auto;
+    min-height: calc(var(--home-unit) * 195);
+  }
+  .illustrated-home .highlight-body {
+    height: auto;
+    min-height: 0;
+    gap: calc(var(--home-unit) * 10);
+    padding: calc(var(--home-unit) * 10) calc(var(--home-unit) * 14) calc(var(--home-unit) * 12);
+  }
+  .illustrated-home .highlight-title {
+    -webkit-line-clamp: 3;
+  }
+}
+
+@media (max-width: 600px) {
+  .illustrated-home .home-hero-arena .choice-grid {
+    height: auto;
+    align-items: stretch;
+  }
+  .illustrated-home .home-hero-arena .choice-card {
+    height: auto;
+    min-height: 196px;
+    padding: 94px 10px 18px;
+    justify-content: flex-end;
+    gap: 0;
+  }
+  .illustrated-home .home-hero-arena .pet-art {
+    top: 10px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: auto;
+    max-width: 78%;
+    height: 80px;
+    object-fit: contain;
+  }
+  .illustrated-home .home-hero-arena .choice-card > span {
+    position: relative;
+    z-index: 2;
+    min-height: 2.45em;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+    line-height: 1.22;
+    text-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+  }
+  .illustrated-home .home-hero-arena .or-badge {
+    top: 50%;
+    transform: translateY(-50%);
+  }
+  .illustrated-home .home-vote-error-overlay {
+    width: min(calc(100% - 24px), 350px);
+    margin: 10px auto 0;
+    font-size: 13px;
+  }
+  .illustrated-home .statistics,
+  .illustrated-home .home-real-statistics {
+    display: block;
+    height: auto;
+    min-height: 0;
+    max-width: none;
+    padding: 18px 20px 26px;
+    border-radius: 0;
+  }
+  .illustrated-home .statistics-container {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px 14px;
+    padding: 0;
+  }
+  .illustrated-home .statistic {
+    min-width: 0;
+    gap: 10px;
+  }
+}

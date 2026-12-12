@@ -524,7 +524,8 @@ export function DuelArena({
               src="hero/hero-dog"
               width={147}
               height={93}
-              sizes="147px"
+              sizes="(max-width: 600px) 140px, 200px"
+              priority
               className="pet-art dog-art"
             />
             <span>{question.optionA}</span>
@@ -545,7 +546,8 @@ export function DuelArena({
               src="hero/hero-cat"
               width={129}
               height={93}
-              sizes="129px"
+              sizes="(max-width: 600px) 130px, 180px"
+              priority
               className="pet-art cat-art"
             />
             <span>{question.optionB}</span>

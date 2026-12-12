@@ -144,9 +144,9 @@ function BadgeGroup({ clone }: Readonly<{ clone: boolean }>) {
           {/* eslint-disable-next-line @next/next/no-img-element -- official fixed-size external badges intentionally stay as plain img elements */}
           <img
             alt={badge.alt}
-            decoding={badge.decoding}
+            decoding={badge.decoding ?? "async"}
             height={badge.height}
-            loading={badge.loading}
+            loading={badge.loading ?? "lazy"}
             src={badge.src}
             style={badge.style}
             width={badge.width}
