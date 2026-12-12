@@ -1,9 +1,10 @@
 import { siteConfig } from "@/config/site.config";
 
+// Strictly general-audience editorial/discovery pages eligible for Google AdSense Auto Ads.
+// Interactive mixed-pool tools (/find-questions, /play, /print) remain ad-free so child age
+// filters and Kids question decks can never be served untagged general Auto Ads.
 const generalAdSenseRoutes = new Set([
   "/",
-  "/play",
-  "/find-questions",
   "/leaderboards",
   "/questions",
   "/funny-would-you-rather-questions",

@@ -15,14 +15,17 @@ it("uses document navigation across general AdSense, Kids TFAT, and ad-free poli
     true,
   );
 
-  // Crossing between AdSense routes and ad-free routes (/print, /privacy) reloads the document
-  expect(crossesDocumentBoundary("/find-questions", "/print")).toBe(true);
+  // Crossing between general AdSense routes and ad-free tool/utility routes reloads the document
+  expect(crossesDocumentBoundary("/", "/find-questions")).toBe(true);
+  expect(crossesDocumentBoundary("/", "/play")).toBe(true);
+  expect(crossesDocumentBoundary("/find-questions", "/leaderboards")).toBe(true);
   expect(crossesDocumentBoundary("/print", "/leaderboards")).toBe(true);
   expect(crossesDocumentBoundary("/", "/privacy")).toBe(true);
 
-  // Staying inside the general AdSense bucket keeps fast client-side SPA navigation
-  expect(crossesDocumentBoundary("/", "/play")).toBe(false);
+  // Staying inside the same bucket keeps fast client-side SPA navigation
   expect(crossesDocumentBoundary("/find-questions", "/play")).toBe(false);
+  expect(crossesDocumentBoundary("/find-questions", "/print")).toBe(false);
+  expect(crossesDocumentBoundary("/play", "/print")).toBe(false);
   expect(crossesDocumentBoundary("/leaderboards", "/")).toBe(false);
   expect(crossesDocumentBoundary("/", "/#play")).toBe(false);
 });

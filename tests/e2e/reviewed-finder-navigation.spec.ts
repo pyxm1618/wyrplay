@@ -20,7 +20,22 @@ test("homepage hands off to the dedicated Finder and Finder retains URL filters"
   await expect(page.getByText("No questions found", { exact: true })).toBeVisible();
 });
 test("document boundaries reload while ordinary routes retain SPA navigation", async ({ page }) => {
-  // Crossing from AdSense-enabled /find-questions into ad-free /print must reload the document.
+  // Crossing from ad-free /find-questions into AdSense-enabled / must reload the document.
+  await page.goto("/find-questions");
+  await page.evaluate(() => {
+    (window as Window & { boundaryMarker?: boolean }).boundaryMarker = true;
+  });
+  await page
+    .locator("[data-site-header]")
+    .getByRole("link", { name: "WYRPlay Home", exact: true })
+    .click();
+  await expect(page).toHaveURL(/\/$/);
+  expect(
+    await page.evaluate(() => (window as Window & { boundaryMarker?: boolean }).boundaryMarker),
+  ).toBeUndefined();
+  await expect(page.getByRole("button", { name: "Toggle theme" })).toHaveCount(0);
+
+  // Staying inside the ad-free tool bucket (/find-questions -> /print) keeps SPA navigation.
   await page.goto("/find-questions");
   await page.evaluate(() => {
     (window as Window & { boundaryMarker?: boolean }).boundaryMarker = true;
@@ -30,20 +45,6 @@ test("document boundaries reload while ordinary routes retain SPA navigation", a
     .getByRole("link", { name: "Print", exact: true })
     .click();
   await expect(page).toHaveURL(/\/print$/);
-  expect(
-    await page.evaluate(() => (window as Window & { boundaryMarker?: boolean }).boundaryMarker),
-  ).toBeUndefined();
-
-  // Staying inside the general AdSense policy bucket (/funny -> /find-questions) keeps SPA navigation.
-  await page.goto("/funny-would-you-rather-questions");
-  await page.evaluate(() => {
-    (window as Window & { boundaryMarker?: boolean }).boundaryMarker = true;
-  });
-  await page
-    .locator("[data-site-header]")
-    .getByRole("link", { name: "Find Questions", exact: true })
-    .click();
-  await expect(page).toHaveURL(/\/find-questions$/);
   expect(
     await page.evaluate(() => (window as Window & { boundaryMarker?: boolean }).boundaryMarker),
   ).toBe(true);

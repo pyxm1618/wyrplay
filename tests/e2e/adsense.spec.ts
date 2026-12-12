@@ -8,8 +8,6 @@ const cmpScriptSelector = `script[src="${cmpScriptUrl}"]`;
 
 const generalAdSenseRoutes = [
   "/",
-  "/play",
-  "/find-questions",
   "/leaderboards",
   "/questions",
   "/funny-would-you-rather-questions",
@@ -18,7 +16,15 @@ const generalAdSenseRoutes = [
   "/would-you-rather-questions-for-couples",
 ];
 
-const excluded = ["/print", "/privacy", "/terms", "/contact", "/does-not-exist"];
+const excluded = [
+  "/find-questions",
+  "/play",
+  "/print",
+  "/privacy",
+  "/terms",
+  "/contact",
+  "/does-not-exist",
+];
 
 test("/ loads Google Funding Choices CMP and AdSense site script under nonce-based strict CSP", async ({
   page,
@@ -100,6 +106,11 @@ test("Kids serves only child-directed TFAT/TFCD manual ad slot with non-personal
   expect(csp).toMatch(/script-src[^;]*'nonce-[^']+'/);
 
   await expect(page.locator(scriptSelector)).toHaveCount(1);
+  await expect(page.locator(scriptSelector)).toHaveAttribute("data-tag-for-age-treatment", "1");
+  await expect(page.locator(scriptSelector)).toHaveAttribute(
+    "data-tag-for-child-directed-treatment",
+    "1",
+  );
   await expect(page.locator(cmpScriptSelector)).toHaveCount(1);
 
   const kidsIns = page.locator('[data-kids-tfat-ad="true"] ins.adsbygoogle');
@@ -354,61 +365,57 @@ test("spoofed prefetch headers do not bypass document security headers", async (
   }
 });
 
-test("Finder -> Print, Play -> Print, and Print -> Finder enforce document boundary isolation (P2-01)", async ({
+test("general AdSense <-> ad-free Finder/Play/Print transitions enforce full document boundary isolation (P1-02 & P2-01)", async ({
   page,
 }) => {
-  // 1. Finder -> Print via Print action button must perform full document navigation
-  await page.goto("/find-questions");
+  // 1. General AdSense (/) -> ad-free /find-questions must reload document and drop AdSense/CMP
+  await page.goto("/");
   await expect(page.locator(scriptSelector)).toHaveCount(1);
-  const finderToPrintDocs: string[] = [];
+  const homeToFinderDocs: string[] = [];
   page.on("request", (req) => {
     if (req.resourceType() === "document" && req.frame() === page.mainFrame()) {
-      finderToPrintDocs.push(req.url());
+      homeToFinderDocs.push(req.url());
     }
   });
-
   await Promise.all([
-    page.waitForURL(/\/print(?:\?|$)/),
-    page
-      .getByRole("button", { name: /^Print/ })
-      .first()
-      .click(),
+    page.waitForURL(/\/find-questions(?:\?|$)/),
+    page.locator('[data-site-header] a[href="/find-questions"]').first().click(),
   ]);
-  expect(finderToPrintDocs.some((u) => u.includes("/print"))).toBe(true);
+  expect(homeToFinderDocs.some((u) => u.includes("/find-questions"))).toBe(true);
   await expect(page.locator(scriptSelector)).toHaveCount(0);
   await expect(page.locator(cmpScriptSelector)).toHaveCount(0);
+  await expect(page.locator("ins.adsbygoogle")).toHaveCount(0);
 
-  // 2. Print -> Finder via Back link must reload document so Finder gets fresh nonce + AdSense/CMP
-  const printToFinderDocs: string[] = [];
+  // 2. Ad-free /find-questions -> /leaderboards (general AdSense) must reload so AdSense/CMP boots with nonce
+  const finderToLeaderboardDocs: string[] = [];
   page.on("request", (req) => {
     if (req.resourceType() === "document" && req.frame() === page.mainFrame()) {
-      printToFinderDocs.push(req.url());
+      finderToLeaderboardDocs.push(req.url());
     }
   });
   await Promise.all([
-    page.waitForURL(/\/find-questions/),
-    page.locator('a[href^="/find-questions"]').first().click(),
+    page.waitForURL(/\/leaderboards(?:\?|$)/),
+    page.locator('[data-site-header] a[href="/leaderboards"]').first().click(),
   ]);
-  expect(printToFinderDocs.some((u) => u.includes("/find-questions"))).toBe(true);
+  expect(finderToLeaderboardDocs.some((u) => u.includes("/leaderboards"))).toBe(true);
   await expect(page.locator(scriptSelector)).toHaveCount(1);
   await expect(page.locator(cmpScriptSelector)).toHaveCount(1);
 
-  // 3. Play -> Print link must perform full document navigation and drop AdSense/CMP runtime
-  await page.goto("/play?set=59,60");
-  await expect(page.locator(scriptSelector)).toHaveCount(1);
-  const playToPrintDocs: string[] = [];
+  // 3. General AdSense (/leaderboards) -> ad-free /play must reload and strip AdSense/CMP runtime
+  const leaderboardToPlayDocs: string[] = [];
   page.on("request", (req) => {
     if (req.resourceType() === "document" && req.frame() === page.mainFrame()) {
-      playToPrintDocs.push(req.url());
+      leaderboardToPlayDocs.push(req.url());
     }
   });
   await Promise.all([
-    page.waitForURL(/\/print(?:\?|$)/),
-    page.locator('a[href^="/print"]').first().click(),
+    page.waitForURL(/\/play(?:\?|$)/),
+    page.locator('a[href="/play"]').first().click(),
   ]);
-  expect(playToPrintDocs.some((u) => u.includes("/print"))).toBe(true);
+  expect(leaderboardToPlayDocs.some((u) => u.includes("/play"))).toBe(true);
   await expect(page.locator(scriptSelector)).toHaveCount(0);
   await expect(page.locator(cmpScriptSelector)).toHaveCount(0);
+  await expect(page.locator("ins.adsbygoogle")).toHaveCount(0);
 });
 
 test("Kids TFAT ad slot enforces full consent lifecycle, non-personalized lock, retry after push failure, and single-push guard (P2-02)", async ({

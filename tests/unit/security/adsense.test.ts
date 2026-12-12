@@ -11,8 +11,6 @@ import { buildContentSecurityPolicy } from "@/platform/security/content-security
 
 const generalEnabled = [
   "/",
-  "/play",
-  "/find-questions",
   "/leaderboards",
   "/questions",
   "/funny-would-you-rather-questions",
@@ -22,6 +20,8 @@ const generalEnabled = [
 ];
 const kidsEnabled = ["/would-you-rather-questions-for-kids"];
 const excluded = [
+  "/find-questions",
+  "/play",
   "/print",
   "/privacy",
   "/terms",
@@ -63,7 +63,7 @@ describe("AdSense activation boundary", () => {
     expect(isChildDirectedAdSenseRoute(route)).toBe(false);
   });
 
-  it("enforces document boundary navigation between general AdSense, Kids TFAT, and ad-free routes", () => {
+  it("enforces document boundary navigation between general AdSense, Kids TFAT, and ad-free tool/utility routes", () => {
     expect(crossesDocumentBoundary("/", "/would-you-rather-questions-for-kids")).toBe(true);
     expect(crossesDocumentBoundary("/would-you-rather-questions-for-kids", "/")).toBe(true);
     expect(crossesDocumentBoundary("/questions", "/would-you-rather-questions-for-kids")).toBe(
@@ -72,10 +72,18 @@ describe("AdSense activation boundary", () => {
     expect(crossesDocumentBoundary("/would-you-rather-questions-for-kids", "/find-questions")).toBe(
       true,
     );
-    expect(crossesDocumentBoundary("/find-questions", "/print")).toBe(true);
+    expect(crossesDocumentBoundary("/", "/find-questions")).toBe(true);
+    expect(crossesDocumentBoundary("/", "/play")).toBe(true);
+    expect(crossesDocumentBoundary("/leaderboards", "/play")).toBe(true);
+    expect(crossesDocumentBoundary("/find-questions", "/leaderboards")).toBe(true);
     expect(crossesDocumentBoundary("/", "/privacy")).toBe(true);
-    expect(crossesDocumentBoundary("/", "/play")).toBe(false);
-    expect(crossesDocumentBoundary("/find-questions", "/leaderboards")).toBe(false);
+
+    // Within same policy bucket stays SPA
+    expect(crossesDocumentBoundary("/", "/leaderboards")).toBe(false);
+    expect(crossesDocumentBoundary("/questions", "/funny-would-you-rather-questions")).toBe(false);
+    expect(crossesDocumentBoundary("/find-questions", "/play")).toBe(false);
+    expect(crossesDocumentBoundary("/find-questions", "/print")).toBe(false);
+    expect(crossesDocumentBoundary("/play", "/print")).toBe(false);
   });
 
   it("uses nonce-based strict CSP only for the opt-in policy", () => {

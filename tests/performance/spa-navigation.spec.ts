@@ -113,11 +113,10 @@ test.describe("SPA Client Navigation Gate", () => {
     }
 
     // Cross-document policy boundaries reload:
-    // Home (general_adsense) -> Kids (kids_tfat) -> Find (general_adsense) -> Print (no_ads) -> Leaderboards (general_adsense) -> Home (SPA)
+    // Home (general_adsense) -> Kids (kids_tfat) -> Find (no_ads) -> Print (no_ads, SPA) -> Leaderboards (general_adsense) -> Home (general_adsense, SPA)
     expect(documentRequests).toEqual([
       "GET http://127.0.0.1:3000/would-you-rather-questions-for-kids",
       "GET http://127.0.0.1:3000/find-questions",
-      "GET http://127.0.0.1:3000/print",
       "GET http://127.0.0.1:3000/leaderboards",
     ]);
   });

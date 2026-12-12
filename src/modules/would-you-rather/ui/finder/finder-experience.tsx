@@ -9,6 +9,7 @@ import {
   type FinderCriteria,
 } from "../../domain/finder";
 import { useRouter } from "next/navigation";
+import { crossesDocumentBoundary } from "@/platform/advertising/adsense-routes";
 import { finderSessionKey, parseFinderSession, questionPoolUrl } from "../../domain/play-session";
 import { useSavedQuestions } from "../use-saved-questions";
 
@@ -236,9 +237,7 @@ export function FinderExperience({
       // Storage may be unavailable in restricted browsing modes; proceed with navigation.
     }
     const targetUrl = questionPoolUrl(print ? "/print" : "/play", pool, present);
-    if (print) {
-      // Crossing from AdSense-enabled Finder to ad-free Print requires a full document reload
-      // so the advertising runtime and CSP do not carry over into Print.
+    if (crossesDocumentBoundary("/find-questions", targetUrl)) {
       window.location.assign(targetUrl);
       return;
     }

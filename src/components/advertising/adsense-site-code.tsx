@@ -110,6 +110,10 @@ export function AdSenseSiteCode({
       adScript.src = siteCodeUrl;
       adScript.async = true;
       adScript.crossOrigin = "anonymous";
+      if (childDirected) {
+        adScript.setAttribute("data-tag-for-age-treatment", "1");
+        adScript.setAttribute("data-tag-for-child-directed-treatment", "1");
+      }
       document.head.appendChild(adScript);
     }
   }, [childDirected]);
