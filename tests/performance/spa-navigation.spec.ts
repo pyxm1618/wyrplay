@@ -112,11 +112,13 @@ test.describe("SPA Client Navigation Gate", () => {
       await expect(page.locator(formalHeaderSelector)).toHaveCount(1);
     }
 
-    // Cross-document policy boundaries reload; the ordinary Finder/Print/Leaderboard steps remain SPA.
+    // Cross-document policy boundaries reload:
+    // Home (general_adsense) -> Kids (kids_tfat) -> Find (general_adsense) -> Print (no_ads) -> Leaderboards (general_adsense) -> Home (SPA)
     expect(documentRequests).toEqual([
       "GET http://127.0.0.1:3000/would-you-rather-questions-for-kids",
       "GET http://127.0.0.1:3000/find-questions",
-      "GET http://127.0.0.1:3000/",
+      "GET http://127.0.0.1:3000/print",
+      "GET http://127.0.0.1:3000/leaderboards",
     ]);
   });
 });

@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { connection } from "next/server";
 
 import {
   getQuestionsByCollection,
   projectKidsQuestionsForClient,
 } from "@/modules/would-you-rather";
 
+import { AdSenseSiteCode } from "@/components/advertising/adsense-site-code";
 import { LandingPage } from "@/components/landing/landing-page";
 import { Breadcrumbs } from "@/components/navigation/breadcrumbs";
 import { JsonLd } from "@/components/seo/json-ld";
@@ -15,6 +17,11 @@ import { localeBundle } from "@/config/locales.config";
 import { routeRegistry } from "@/config/routes.config";
 import { seoLandingForRoute } from "@/config/seo-landings.config";
 import { siteConfig } from "@/config/site.config";
+import {
+  isAdSenseRoute,
+  isAdSenseRuntimeEnabled,
+  isGeneralAdSenseRoute,
+} from "@/platform/advertising/adsense-routes";
 import { localizeLandingSections } from "@/platform/i18n/landing-sections";
 import { isSupportedLocale, localePath } from "@/platform/i18n/routing";
 import { currentSeoEnvironment } from "@/platform/seo/environment-policy";
@@ -97,18 +104,25 @@ export default async function SegmentPage({ params }: SegmentPageProps) {
           description: definition.description,
         });
 
+  if (isAdSenseRoute(route)) {
+    await connection();
+  }
+  const adsEnabled = isAdSenseRuntimeEnabled();
+
   return (
     <>
       <JsonLd value={structuredData} />
       {route === "/would-you-rather-questions-for-kids" ? (
         <>
-          {/* Keep Kids ad-free until verified child-directed advertising protection is explicitly authorized. */}
+          {adsEnabled && <AdSenseSiteCode childDirected />}
           <KidsRouteShell
             questions={projectKidsQuestionsForClient(getQuestionsByCollection("kids"))}
+            showChildDirectedAd={adsEnabled}
           />
         </>
       ) : (
         <main>
+          {adsEnabled && isGeneralAdSenseRoute(route) && <AdSenseSiteCode />}
           <div className="border-b border-border bg-surface-muted/70">
             <div className={`${container} py-3`}>
               <Breadcrumbs items={[{ label: "Home", href: "/" }, { label: definition.h1 }]} />

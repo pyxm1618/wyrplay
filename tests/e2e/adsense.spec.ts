@@ -2,21 +2,27 @@ import { expect, test } from "@playwright/test";
 
 const siteCodeUrl =
   "https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-2804737462866511";
+const cmpScriptUrl = "https://fundingchoicesmessages.google.com/i/pub-2804737462866511?ers=1";
 const scriptSelector = `script[src="${siteCodeUrl}"]`;
-const excluded = [
+const cmpScriptSelector = `script[src="${cmpScriptUrl}"]`;
+
+const generalAdSenseRoutes = [
+  "/",
+  "/play",
+  "/find-questions",
+  "/leaderboards",
   "/questions",
   "/funny-would-you-rather-questions",
   "/hard-would-you-rather-questions",
   "/would-you-rather-questions-for-friends",
   "/would-you-rather-questions-for-couples",
-  "/privacy",
-  "/play",
-  "/print",
-  "/find-questions",
-  "/does-not-exist",
 ];
 
-test("/ loads the real AdSense site script under nonce-based strict CSP", async ({ page }) => {
+const excluded = ["/print", "/privacy", "/terms", "/contact", "/does-not-exist"];
+
+test("/ loads Google Funding Choices CMP and AdSense site script under nonce-based strict CSP", async ({
+  page,
+}) => {
   const violations: string[] = [];
   await page.exposeFunction("recordAdCspViolation", (message: string) => violations.push(message));
   await page.addInitScript(() => {
@@ -27,7 +33,8 @@ test("/ loads the real AdSense site script under nonce-based strict CSP", async 
     });
   });
 
-  const loaded = page.waitForResponse((response) => response.url() === siteCodeUrl);
+  const adLoaded = page.waitForResponse((response) => response.url() === siteCodeUrl);
+  const cmpLoaded = page.waitForResponse((response) => response.url() === cmpScriptUrl);
   const response = await page.goto("/");
   expect(response?.status()).toBe(200);
 
@@ -38,26 +45,42 @@ test("/ loads the real AdSense site script under nonce-based strict CSP", async 
   expect(csp).toMatch(/script-src[^;]*'nonce-[^']+'/);
   expect(csp).not.toMatch(/googlesyndication|doubleclick|adtrafficquality|fundingchoicesmessages/);
 
-  expect((await loaded).status()).toBe(200);
+  expect((await adLoaded).status()).toBe(200);
+  expect((await cmpLoaded).status()).toBe(200);
   await expect(page.locator(scriptSelector)).toHaveCount(1);
+  await expect(page.locator(cmpScriptSelector)).toHaveCount(1);
   await expect(page.locator(scriptSelector)).toHaveAttribute("async", "");
   await expect(page.locator(scriptSelector)).toHaveAttribute("crossorigin", "anonymous");
   expect(
     await page.locator(scriptSelector).evaluate((script: HTMLScriptElement) => script.nonce),
   ).not.toBe("");
+  expect(
+    await page.locator(cmpScriptSelector).evaluate((script: HTMLScriptElement) => script.nonce),
+  ).not.toBe("");
 
-  await page.waitForTimeout(2500);
+  await page.waitForTimeout(2000);
   expect(violations).toEqual([]);
 });
 
-test("Kids stays ad-free with strict non-AdSense CSP and zero adsbygoogle requests", async ({
+for (const route of generalAdSenseRoutes.filter((r) => r !== "/")) {
+  test(`general-audience route ${route} loads CMP and AdSense under nonce-based CSP`, async ({
+    page,
+  }) => {
+    const response = await page.goto(route);
+    expect(response?.status()).toBe(200);
+    const csp = response?.headers()["content-security-policy"] ?? "";
+    expect(csp).toContain("'strict-dynamic'");
+    expect(csp).toMatch(/script-src[^;]*'nonce-[^']+'/);
+    await expect(page.locator(scriptSelector)).toHaveCount(1);
+    await expect(page.locator(cmpScriptSelector)).toHaveCount(1);
+    await expect(page.locator("[data-kids-tfat-ad]")).toHaveCount(0);
+  });
+}
+
+test("Kids serves only child-directed TFAT/TFCD manual ad slot with non-personalized lock and consent gate", async ({
   page,
 }) => {
-  const siteCodeRequests: string[] = [];
   const violations: string[] = [];
-  page.on("request", (request) => {
-    if (request.url() === siteCodeUrl) siteCodeRequests.push(request.url());
-  });
   await page.exposeFunction("recordAdCspViolationKids", (message: string) =>
     violations.push(message),
   );
@@ -73,23 +96,39 @@ test("Kids stays ad-free with strict non-AdSense CSP and zero adsbygoogle reques
   expect(response?.status()).toBe(200);
 
   const csp = response?.headers()["content-security-policy"] ?? "";
-  expect(csp).not.toMatch(
-    /strict-dynamic|unsafe-eval|googlesyndication|doubleclick|adtrafficquality|fundingchoicesmessages/,
-  );
+  expect(csp).toContain("'strict-dynamic'");
+  expect(csp).toMatch(/script-src[^;]*'nonce-[^']+'/);
 
-  await expect(page.locator(scriptSelector)).toHaveCount(0);
-  await expect(page.locator("ins.adsbygoogle")).toHaveCount(0);
-  await expect(page.locator("#creat-web-ga4, #creat-web-clarity")).toHaveCount(0);
+  await expect(page.locator(scriptSelector)).toHaveCount(1);
+  await expect(page.locator(cmpScriptSelector)).toHaveCount(1);
 
+  const kidsIns = page.locator('[data-kids-tfat-ad="true"] ins.adsbygoogle');
+  await expect(kidsIns).toHaveCount(1);
+  await expect(kidsIns).toHaveAttribute("data-ad-client", "ca-pub-2804737462866511");
+  await expect(kidsIns).toHaveAttribute("data-ad-slot", "4280860351");
+  await expect(kidsIns).toHaveAttribute("data-tag-for-age-treatment", "1");
+  await expect(kidsIns).toHaveAttribute("data-tag-for-child-directed-treatment", "1");
+
+  // Default fail-closed before consent + child-directed non-personalized lock active
+  await expect
+    .poll(() =>
+      page.evaluate(() => ({
+        pause: (window as unknown as { __wyrplay_ad_pause_state?: number })
+          .__wyrplay_ad_pause_state,
+        childDirected: (window as unknown as { __wyrplay_ad_child_directed?: number })
+          .__wyrplay_ad_child_directed,
+      })),
+    )
+    .toEqual({ pause: 1, childDirected: 1 });
+
+  await expect(page.locator("#creat-web-clarity")).toHaveCount(0);
   await page.waitForTimeout(1500);
-  expect(siteCodeRequests).toEqual([]);
   expect(violations).toEqual([]);
 });
 
-test("navigating from AdSense / to Kids performs document navigation and does not carry ad context into Kids", async ({
+test("navigating from general AdSense / to Kids performs full document navigation to isolate ad context", async ({
   page,
 }) => {
-  const siteCodeRequestsAfterClick: string[] = [];
   const response = await page.goto("/");
   expect(response?.status()).toBe(200);
   await expect(page.locator(scriptSelector)).toHaveCount(1);
@@ -99,7 +138,6 @@ test("navigating from AdSense / to Kids performs document navigation and does no
     if (request.resourceType() === "document" && request.frame() === page.mainFrame()) {
       documentRequests.push(request.url());
     }
-    if (request.url() === siteCodeUrl) siteCodeRequestsAfterClick.push(request.url());
   });
 
   const [kidsResponse] = await Promise.all([
@@ -114,26 +152,20 @@ test("navigating from AdSense / to Kids performs document navigation and does no
   await page.waitForURL((url) => url.pathname === "/would-you-rather-questions-for-kids");
   expect(kidsResponse.status()).toBe(200);
   expect(documentRequests.length).toBeGreaterThanOrEqual(1);
-
-  const csp = kidsResponse.headers()["content-security-policy"] ?? "";
-  expect(csp).not.toMatch(
-    /strict-dynamic|unsafe-eval|googlesyndication|doubleclick|adtrafficquality|fundingchoicesmessages/,
+  await expect(page.locator('[data-kids-tfat-ad="true"] ins.adsbygoogle')).toHaveAttribute(
+    "data-tag-for-age-treatment",
+    "1",
   );
-
-  await expect(page.locator(scriptSelector)).toHaveCount(0);
-  await expect(page.locator("ins.adsbygoogle")).toHaveCount(0);
-  await expect(page.locator("#creat-web-ga4, #creat-web-clarity")).toHaveCount(0);
-  await page.waitForTimeout(1500);
-  expect(siteCodeRequestsAfterClick).toEqual([]);
+  await expect(page.locator("#creat-web-clarity")).toHaveCount(0);
 });
 
 for (const route of excluded) {
-  test(`${route} does not actively load the AdSense site script or expand CSP`, async ({
-    page,
-  }) => {
-    const siteCodeRequests: string[] = [];
+  test(`${route} does not actively load AdSense/CMP scripts or expand CSP`, async ({ page }) => {
+    const adRequests: string[] = [];
     page.on("request", (request) => {
-      if (request.url() === siteCodeUrl) siteCodeRequests.push(request.url());
+      if (request.url() === siteCodeUrl || request.url() === cmpScriptUrl) {
+        adRequests.push(request.url());
+      }
     });
 
     const response = await page.goto(route);
@@ -144,63 +176,15 @@ for (const route of excluded) {
     if (route !== "/does-not-exist") await expect(page.locator("main").first()).toBeVisible();
     await page.waitForTimeout(1000);
     await expect(page.locator(scriptSelector)).toHaveCount(0);
+    await expect(page.locator(cmpScriptSelector)).toHaveCount(0);
     await expect(page.locator("ins.adsbygoogle")).toHaveCount(0);
-    expect(siteCodeRequests).toEqual([]);
+    expect(adRequests).toEqual([]);
   });
 }
 
-test("navigating from static /questions to Kids performs document navigation with ad-free strict CSP", async ({
+test("general-to-general internal navigation remains SPA-based without document reload", async ({
   page,
 }) => {
-  const violations: string[] = [];
-  await page.exposeFunction("recordQuestionsToKidsCspViolation", (message: string) =>
-    violations.push(message),
-  );
-  await page.addInitScript(() => {
-    document.addEventListener("securitypolicyviolation", (event) => {
-      (
-        window as unknown as { recordQuestionsToKidsCspViolation: (message: string) => void }
-      ).recordQuestionsToKidsCspViolation(`${event.effectiveDirective}: ${event.blockedURI}`);
-    });
-  });
-
-  const response = await page.goto("/questions");
-  expect(response?.status()).toBe(200);
-  await expect(page.locator(scriptSelector)).toHaveCount(0);
-
-  const documentRequests: string[] = [];
-  page.on("request", (request) => {
-    if (request.resourceType() === "document" && request.frame() === page.mainFrame()) {
-      documentRequests.push(request.url());
-    }
-  });
-
-  const [kidsResponse] = await Promise.all([
-    page.waitForResponse(
-      (res) =>
-        res.url().includes("/would-you-rather-questions-for-kids") &&
-        res.request().resourceType() === "document",
-    ),
-    page.locator('a[href="/would-you-rather-questions-for-kids"]').first().click(),
-  ]);
-
-  await page.waitForURL((url) => url.pathname === "/would-you-rather-questions-for-kids");
-  expect(kidsResponse.status()).toBe(200);
-  expect(documentRequests.length).toBeGreaterThanOrEqual(1);
-
-  const csp = kidsResponse.headers()["content-security-policy"] ?? "";
-  expect(csp).not.toMatch(
-    /strict-dynamic|unsafe-eval|googlesyndication|doubleclick|adtrafficquality|fundingchoicesmessages/,
-  );
-
-  await expect(page.locator(scriptSelector)).toHaveCount(0);
-  await expect(page.locator("#creat-web-ga4, #creat-web-clarity")).toHaveCount(0);
-
-  await page.waitForTimeout(1500);
-  expect(violations).toEqual([]);
-});
-
-test("other internal navigations remain SPA-based without document reload", async ({ page }) => {
   await page.goto("/questions");
 
   const documentRequests: string[] = [];
@@ -287,47 +271,6 @@ test("AdSense site code gates ad serving on Advertising consent via pauseAdReque
       ),
     )
     .toBe(1);
-});
-
-test("Kids stays ad-free even if CMP consent values are mocked in the browser", async ({
-  page,
-}) => {
-  const siteCodeRequests: string[] = [];
-  page.on("request", (request) => {
-    if (request.url() === siteCodeUrl) siteCodeRequests.push(request.url());
-  });
-
-  await page.goto("/would-you-rather-questions-for-kids");
-  await expect(page.locator(scriptSelector)).toHaveCount(0);
-
-  await page.evaluate(() => {
-    window.googlefc = window.googlefc || {};
-    window.googlefc.ConsentModePurposeStatusEnum = {
-      UNKNOWN: 0,
-      GRANTED: 1,
-      DENIED: 2,
-      NOT_APPLICABLE: 3,
-      NOT_CONFIGURED: 4,
-    };
-    window.googlefc.getGoogleConsentModeValues = () => ({
-      adStoragePurposeConsentStatus: 1,
-      adUserDataPurposeConsentStatus: 1,
-      adPersonalizationPurposeConsentStatus: 1,
-      analyticsStoragePurposeConsentStatus: 2,
-    });
-    const queue = (window.googlefc.callbackQueue = window.googlefc.callbackQueue || []);
-    for (const item of queue) {
-      if (item && typeof item === "object" && "CONSENT_MODE_DATA_READY" in item) {
-        (item as { CONSENT_MODE_DATA_READY: () => void }).CONSENT_MODE_DATA_READY();
-      }
-    }
-  });
-
-  await page.waitForTimeout(1000);
-  await expect(page.locator(scriptSelector)).toHaveCount(0);
-  await expect(page.locator("ins.adsbygoogle")).toHaveCount(0);
-  await expect(page.locator("#creat-web-ga4, #creat-web-clarity")).toHaveCount(0);
-  expect(siteCodeRequests).toEqual([]);
 });
 
 test("AdSense pauseAdRequests accurately reflects all Consent Mode purpose states (GRANTED, NOT_APPLICABLE, NOT_CONFIGURED, DENIED, UNKNOWN)", async ({
