@@ -392,3 +392,33 @@ test("Browser Print lazy generation prepares DOM and images before calling windo
   expect(checkResult.allHaveValidUrl).toBe(true);
   expect(checkResult.allDecoded).toBe(true);
 });
+
+test("Browser menu beforeprint renders synchronous SVG QR codes even without clicking Print button", async ({
+  page,
+}) => {
+  await page.goto("/print?set=1,2,3,4");
+  await expect(page.getByRole("button", { name: "Download PDF" })).toBeEnabled();
+  await expect(page.locator(".print-document")).toHaveCount(0);
+
+  await page.evaluate(() => {
+    window.dispatchEvent(new Event("beforeprint"));
+  });
+
+  const qrs = page.locator('.print-document img[alt="Play this set QR code"]');
+  await expect(qrs).toHaveCount(4);
+  const srcs = await qrs.evaluateAll((imgs: HTMLImageElement[]) =>
+    imgs.map((img) => ({
+      src: img.getAttribute("src") ?? "",
+      url: img.getAttribute("data-play-url") ?? "",
+    })),
+  );
+  for (const item of srcs) {
+    expect(item.src.startsWith("data:image/svg+xml;charset=utf-8,")).toBe(true);
+    expect(item.url).toContain("/play?set=");
+  }
+
+  await page.evaluate(() => {
+    window.dispatchEvent(new Event("afterprint"));
+  });
+  await expect(page.locator(".print-document")).toHaveCount(0);
+});

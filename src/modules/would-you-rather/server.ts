@@ -6,6 +6,7 @@ export {
   recordAggregateOnlyVote,
   recordVote,
   usesAggregateOnlyVoting,
+  VoteStatsReadAfterWriteError,
 } from "./server/voting-service";
 export { getLeaderboardSnapshot } from "./server/leaderboard-service";
 export { loadHomepageLeaderboard } from "./server/homepage-leaderboard";

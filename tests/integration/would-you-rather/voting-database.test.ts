@@ -315,6 +315,38 @@ describe("WYR Real Anonymous Voting Database Integration", () => {
     expect(reloaded.hasVoted).toBe(false);
     expect(reloaded.selectedOption).toBeNull();
   });
+
+  it("enforces single-submission idempotency for Kids aggregate votes without cross-question linkage", async () => {
+    const questionId = "test-001";
+    const submissionId = "33333333-3333-4333-8333-333333333333";
+
+    const before = await database.db
+      .select()
+      .from(wyrVotes)
+      .where(eq(wyrVotes.questionId, questionId));
+
+    const first = await recordAggregateOnlyVote(
+      { questionId, option: "B", submissionId },
+      votingOptions,
+    );
+    const retry = await recordAggregateOnlyVote(
+      { questionId, option: "B", submissionId },
+      votingOptions,
+    );
+
+    expect(retry.total).toBe(first.total);
+    expect(retry.votesB).toBe(first.votesB);
+
+    const after = await database.db
+      .select()
+      .from(wyrVotes)
+      .where(eq(wyrVotes.questionId, questionId));
+    expect(after).toHaveLength(before.length + 1);
+
+    const inserted = after.find((row) => !before.some((oldRow) => oldRow.id === row.id));
+    expect(inserted?.anonymousVoterId).toMatch(/^aggregate:[0-9a-f]{64}$/);
+    expect(inserted?.anonymousVoterId).not.toContain(submissionId);
+  });
 });
 
 it("reads mixed Kids and General summaries with one grouped query and no identities", async () => {

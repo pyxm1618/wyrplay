@@ -157,15 +157,22 @@ it("verifies AdSense activation disclosure invariants", () => {
   expect(adsSection).toBeDefined();
   const adsText = adsSection?.paragraphs.join(" ") ?? "";
   expect(adsText).toContain("Google AdSense");
-  expect(adsText).toContain("eligible WYRPlay pages");
-  expect(adsText).toContain("child-directed age treatment");
+  expect(adsText).toContain("eligible general-audience pages");
+  expect(adsText).not.toContain("child-directed age treatment");
   expect(adsText).toContain("personalized advertising and remarketing are not used for Kids");
-  expect(adsText).not.toContain("eligible general-audience pages");
   expect(adsText).toContain("applicable consent and privacy requirements");
   expect(adsText).toContain("cookies");
   expect(adsText).toContain("web beacons");
   expect(adsText).toContain("https://adssettings.google.com");
+  expect(adsText).toContain(
+    "WYRPlay does not serve Google AdSense advertising on the Kids collection",
+  );
   expect(adsText).not.toContain("currently serves Google ads");
+
+  // Full-document negative check: no paragraph may contradict the Kids ad-free policy.
+  const fullLegalText = JSON.stringify(legalConfig);
+  expect(fullLegalText).not.toMatch(/Kids collection may (?:serve|display) Google AdSense/i);
+  expect(fullLegalText).not.toMatch(/(?:including|on) the Kids collection under child-directed/i);
 
   const analyticsSection = privacySections.find(
     (s) => s.heading === "Site Measurement and Analytics",

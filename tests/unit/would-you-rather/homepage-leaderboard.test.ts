@@ -70,7 +70,12 @@ describe("homepage leaderboard loader", () => {
   it("propagates errors out of cache callback, logs sanitized error, and opens a 5s circuit breaker", async () => {
     const logSpy = vi.spyOn(console, "log").mockImplementation(() => undefined);
     try {
-      getLeaderboardSnapshotMock.mockRejectedValueOnce(new Error("db connection timeout"));
+      getLeaderboardSnapshotMock.mockRejectedValueOnce(
+        Object.assign(
+          new Error("Failed query: select * from wyr_votes params: SYNTHETIC_LB_SECRET_TOKEN"),
+          { name: "DrizzleQueryError", code: "57014" },
+        ),
+      );
 
       const first = await loadHomepageLeaderboard();
       expect(first).toEqual({ status: "unavailable" });
@@ -78,6 +83,10 @@ describe("homepage leaderboard loader", () => {
       expect(logSpy).toHaveBeenCalled();
       const logged = String(logSpy.mock.calls.at(-1)?.[0] ?? "");
       expect(logged).toContain("homepage_leaderboard_load_failed");
+      expect(logged).toContain("DrizzleQueryError");
+      expect(logged).toContain("57014");
+      expect(logged).not.toContain("SYNTHETIC_LB_SECRET_TOKEN");
+      expect(logged).not.toContain("Failed query");
 
       // Within the 5-second circuit window, do not hammer the database again.
       vi.advanceTimersByTime(3_000);

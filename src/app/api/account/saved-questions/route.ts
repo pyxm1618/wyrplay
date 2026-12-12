@@ -10,6 +10,7 @@ import { getAccountContext } from "@/platform/auth/account-context";
 import { env } from "@/platform/config/env";
 import { db } from "@/platform/database/application-database";
 import { createLogger } from "@/platform/observability/logger";
+import { summarizeErrorForLogging } from "@/platform/observability/redact";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -115,9 +116,7 @@ export async function GET(request: NextRequest) {
       { headers: privateHeaders },
     );
   } catch (error: unknown) {
-    logger.error("saved_questions_read_failed", {
-      error: error instanceof Error ? error.message : "unknown",
-    });
+    logger.error("saved_questions_read_failed", summarizeErrorForLogging(error));
     return NextResponse.json(
       { error: "saved_questions_unavailable" },
       { status: 500, headers: privateHeaders },
@@ -167,9 +166,7 @@ export async function POST(request: NextRequest) {
   } catch (error: unknown) {
     if (error instanceof SavedQuestionValidationError)
       return NextResponse.json({ error: error.message }, { status: 400, headers: privateHeaders });
-    logger.error("saved_questions_mutation_failed", {
-      error: error instanceof Error ? error.message : "unknown",
-    });
+    logger.error("saved_questions_mutation_failed", summarizeErrorForLogging(error));
     return NextResponse.json(
       { error: "saved_questions_unavailable" },
       { status: 500, headers: privateHeaders },

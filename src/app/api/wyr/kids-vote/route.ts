@@ -5,10 +5,16 @@ import {
   isVotableQuestion,
   recordAggregateOnlyVote,
   usesAggregateOnlyVoting,
+  VoteStatsReadAfterWriteError,
 } from "@/modules/would-you-rather/server";
 import { env } from "@/platform/config/env";
 import { createLogger } from "@/platform/observability/logger";
-import { consumeVoteLimit, validateVoteRequest } from "@/platform/security/vote-request";
+import { summarizeErrorForLogging } from "@/platform/observability/redact";
+import {
+  consumeVoteLimit,
+  parseVoteSubmissionId,
+  validateVoteRequest,
+} from "@/platform/security/vote-request";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -74,7 +80,7 @@ export async function GET(request: NextRequest) {
   } catch (error: unknown) {
     logger.error("kids_vote_stats_failed", {
       method: "GET",
-      error: error instanceof Error ? error.message : "unknown",
+      ...summarizeErrorForLogging(error),
     });
     return noStore(NextResponse.json({ error: "Failed to load vote stats" }, { status: 500 }));
   }
@@ -89,7 +95,15 @@ export async function POST(request: NextRequest) {
       return noStore(NextResponse.json({ error: "Invalid JSON body" }, { status: 400 }));
     }
 
-    const { questionId, option } = body as { questionId?: unknown; option?: unknown };
+    const {
+      questionId,
+      option,
+      submissionId: rawSubmissionId,
+    } = body as {
+      questionId?: unknown;
+      option?: unknown;
+      submissionId?: unknown;
+    };
     if (typeof questionId !== "string" || questionId.trim() === "") {
       return noStore(
         NextResponse.json({ error: "Missing or invalid 'questionId'" }, { status: 400 }),
@@ -98,6 +112,12 @@ export async function POST(request: NextRequest) {
     if (option !== "A" && option !== "B") {
       return noStore(
         NextResponse.json({ error: "Invalid 'option', must be 'A' or 'B'" }, { status: 400 }),
+      );
+    }
+    const submissionId = parseVoteSubmissionId(rawSubmissionId);
+    if (submissionId === "invalid") {
+      return noStore(
+        NextResponse.json({ error: "Invalid 'submissionId', must be a UUID v4" }, { status: 400 }),
       );
     }
     if (!isVotableQuestion(questionId)) {
@@ -123,13 +143,32 @@ export async function POST(request: NextRequest) {
         await recordAggregateOnlyVote({
           questionId,
           option,
+          ...(submissionId ? { submissionId } : {}),
         }),
       ),
     );
   } catch (error: unknown) {
+    if (error instanceof VoteStatsReadAfterWriteError) {
+      logger.error("kids_vote_stats_after_write_failed", {
+        method: "POST",
+        ...summarizeErrorForLogging(error.cause ?? error),
+      });
+      return noStore(
+        NextResponse.json(
+          {
+            error:
+              "Your vote was recorded, but updated results are temporarily unavailable. Refresh to check.",
+            code: "vote_recorded_stats_unavailable",
+            voteRecorded: true,
+            selectedOption: error.option,
+          },
+          { status: 503 },
+        ),
+      );
+    }
     logger.error("kids_vote_record_failed", {
       method: "POST",
-      error: error instanceof Error ? error.message : "unknown",
+      ...summarizeErrorForLogging(error),
     });
     return noStore(NextResponse.json({ error: "Failed to record vote" }, { status: 500 }));
   }

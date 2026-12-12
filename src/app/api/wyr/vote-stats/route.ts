@@ -1,6 +1,7 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { getQuestionVoteStatsBatch, isVotableQuestion } from "@/modules/would-you-rather/server";
 import { createLogger } from "@/platform/observability/logger";
+import { summarizeErrorForLogging } from "@/platform/observability/redact";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -28,9 +29,7 @@ export async function GET(request: NextRequest) {
   try {
     return applyNoStore(NextResponse.json(await getQuestionVoteStatsBatch(questionIds)));
   } catch (error: unknown) {
-    logger.error("vote_stats_batch_failed", {
-      error: error instanceof Error ? error.message : "unknown",
-    });
+    logger.error("vote_stats_batch_failed", summarizeErrorForLogging(error));
     return applyNoStore(NextResponse.json({ error: "Failed to load vote stats" }, { status: 500 }));
   }
 }

@@ -5,11 +5,14 @@ import {
   isVotableQuestion,
   recordVote,
   usesAggregateOnlyVoting,
+  VoteStatsReadAfterWriteError,
 } from "@/modules/would-you-rather/server";
 import { env } from "@/platform/config/env";
 import { createLogger } from "@/platform/observability/logger";
+import { summarizeErrorForLogging } from "@/platform/observability/redact";
 import {
   consumeVoteLimit,
+  parseVoteSubmissionId,
   resolveVoterCookie,
   validateVoteRequest,
 } from "@/platform/security/vote-request";
@@ -26,11 +29,14 @@ function isSecureCookie(): boolean {
   return env.appOrigin.startsWith("https://") || process.env.APP_ENV === "production";
 }
 
-function resolveVoterId(cookieStore: Awaited<ReturnType<typeof cookies>>): {
+function resolveVoterId(
+  cookieStore: Awaited<ReturnType<typeof cookies>>,
+  submissionId?: string,
+): {
   voterId: string;
   isNew: boolean;
 } {
-  return resolveVoterCookie(cookieStore.get(VOTER_COOKIE_NAME)?.value);
+  return resolveVoterCookie(cookieStore.get(VOTER_COOKIE_NAME)?.value, submissionId);
 }
 
 function resolveExistingVoterId(
@@ -88,13 +94,14 @@ export async function GET(request: NextRequest) {
   } catch (err: unknown) {
     logger.error("vote_stats_failed", {
       method: "GET",
-      error: err instanceof Error ? err.message : "unknown",
+      ...summarizeErrorForLogging(err),
     });
     return applyNoStore(NextResponse.json({ error: "Failed to load vote stats" }, { status: 500 }));
   }
 }
 
 export async function POST(request: NextRequest) {
+  let pendingCookie: { voterId: string; isNew: boolean } | null = null;
   try {
     const parsed = await validateVoteRequest(request);
     if (parsed instanceof Response) return applyNoStore(parsed);
@@ -103,7 +110,15 @@ export async function POST(request: NextRequest) {
       return applyNoStore(NextResponse.json({ error: "Invalid JSON body" }, { status: 400 }));
     }
 
-    const { questionId, option } = body as { questionId?: unknown; option?: unknown };
+    const {
+      questionId,
+      option,
+      submissionId: rawSubmissionId,
+    } = body as {
+      questionId?: unknown;
+      option?: unknown;
+      submissionId?: unknown;
+    };
 
     if (typeof questionId !== "string" || questionId.trim() === "") {
       return applyNoStore(
@@ -114,6 +129,13 @@ export async function POST(request: NextRequest) {
     if (option !== "A" && option !== "B") {
       return applyNoStore(
         NextResponse.json({ error: "Invalid 'option', must be 'A' or 'B'" }, { status: 400 }),
+      );
+    }
+
+    const submissionId = parseVoteSubmissionId(rawSubmissionId);
+    if (submissionId === "invalid") {
+      return applyNoStore(
+        NextResponse.json({ error: "Invalid 'submissionId', must be a UUID v4" }, { status: 400 }),
       );
     }
 
@@ -137,7 +159,8 @@ export async function POST(request: NextRequest) {
     if (limited) return applyNoStore(limited);
 
     const cookieStore = await cookies();
-    const { voterId, isNew } = resolveVoterId(cookieStore);
+    const { voterId, isNew } = resolveVoterId(cookieStore, submissionId);
+    pendingCookie = { voterId, isNew };
 
     const stats = await recordVote({
       questionId,
@@ -148,9 +171,28 @@ export async function POST(request: NextRequest) {
     const response = NextResponse.json(stats);
     return applyVoterCookie(response, voterId, isNew);
   } catch (err: unknown) {
+    if (err instanceof VoteStatsReadAfterWriteError) {
+      logger.error("vote_stats_after_write_failed", {
+        method: "POST",
+        ...summarizeErrorForLogging(err.cause ?? err),
+      });
+      const response = NextResponse.json(
+        {
+          error:
+            "Your vote was recorded, but updated results are temporarily unavailable. Refresh to check.",
+          code: "vote_recorded_stats_unavailable",
+          voteRecorded: true,
+          selectedOption: err.option,
+        },
+        { status: 503 },
+      );
+      return pendingCookie
+        ? applyVoterCookie(response, pendingCookie.voterId, pendingCookie.isNew)
+        : applyNoStore(response);
+    }
     logger.error("vote_record_failed", {
       method: "POST",
-      error: err instanceof Error ? err.message : "unknown",
+      ...summarizeErrorForLogging(err),
     });
     return applyNoStore(NextResponse.json({ error: "Failed to record vote" }, { status: 500 }));
   }

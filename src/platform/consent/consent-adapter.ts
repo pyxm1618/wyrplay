@@ -83,15 +83,32 @@ function isPurposePermitted(status: unknown): boolean {
   );
 }
 
+function failClosedOnInvalidRead(): void {
+  // Preserve unresolved pre-CMP boot state so pre-load absence is not mistaken for revocation.
+  if (!consentResolved) return;
+  const hadGranted =
+    currentConsent.analytics !== "denied" || currentConsent.advertising !== "denied";
+  currentConsent = DEFAULT_CONSENT;
+  if (hadGranted) {
+    notifyListeners();
+  }
+}
+
 function readGoogleConsentMode(): void {
-  if (typeof window === "undefined" || !window.googlefc) return;
-  if (typeof window.googlefc.getGoogleConsentModeValues !== "function") return;
+  if (typeof window === "undefined") return;
+  if (!window.googlefc || typeof window.googlefc.getGoogleConsentModeValues !== "function") {
+    failClosedOnInvalidRead();
+    return;
+  }
 
   try {
     const status = window.googlefc.getGoogleConsentModeValues() as
       | GoogleFcConsentModeUserStatus
       | undefined;
-    if (!status || typeof status !== "object") return;
+    if (!status || typeof status !== "object" || Array.isArray(status)) {
+      failClosedOnInvalidRead();
+      return;
+    }
 
     // Analytics gating: GRANTED, NOT_APPLICABLE, NOT_CONFIGURED permit analytics; DENIED, UNKNOWN block it
     const nextAnalytics: ConsentState = isPurposePermitted(
@@ -131,10 +148,7 @@ function readGoogleConsentMode(): void {
     notifyListeners();
   } catch {
     // In case of CMP runtime errors, maintain fail-closed
-    if (currentConsent.analytics !== "denied" || currentConsent.advertising !== "denied") {
-      currentConsent = DEFAULT_CONSENT;
-      notifyListeners();
-    }
+    failClosedOnInvalidRead();
   }
 }
 

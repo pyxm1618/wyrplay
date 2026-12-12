@@ -1,6 +1,7 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 
 import { createLogger } from "../observability/logger";
+import { summarizeErrorForLogging } from "../observability/redact";
 import { createDatabaseClient } from "./client";
 
 type RequestDatabase = {
@@ -52,7 +53,7 @@ export async function withRequestDatabase(
       try {
         await client.close();
       } catch (closeError) {
-        logger.error("request_database_close_failed", { error: closeError });
+        logger.error("request_database_close_failed", summarizeErrorForLogging(closeError));
       }
     };
     try {
@@ -72,7 +73,7 @@ export async function withRequestDatabase(
           .pipeTo(stream.writable)
           .catch((streamError: unknown) => {
             if (!isClientStreamCancellation(streamError)) {
-              logger.error("request_database_stream_failed", { error: streamError });
+              logger.error("request_database_stream_failed", summarizeErrorForLogging(streamError));
             }
           })
           .finally(close),

@@ -111,7 +111,12 @@ describe("Workers request-scoped database", () => {
           "postgres://local/hyperdrive",
           async () => {
             getRequestDatabase();
-            clients.at(-1)!.close.mockRejectedValueOnce(new Error("socket already closed"));
+            clients.at(-1)!.close.mockRejectedValueOnce(
+              Object.assign(new Error("socket failed for postgres://user:SYNTHETIC_DB_PASS@host"), {
+                name: "PostgresError",
+                code: "08006",
+              }),
+            );
             throw new Error("render failed");
           },
           () => undefined,
@@ -121,6 +126,9 @@ describe("Workers request-scoped database", () => {
       expect(logSpy).toHaveBeenCalled();
       const logged = String(logSpy.mock.calls.at(-1)?.[0] ?? "");
       expect(logged).toContain("request_database_close_failed");
+      expect(logged).toContain("PostgresError");
+      expect(logged).toContain("08006");
+      expect(logged).not.toContain("SYNTHETIC_DB_PASS");
     } finally {
       logSpy.mockRestore();
     }

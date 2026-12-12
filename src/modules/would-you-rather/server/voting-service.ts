@@ -1,5 +1,6 @@
 import "server-only";
 
+import { createHash } from "node:crypto";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import type { db as defaultDb } from "@/platform/database/application-database";
 import { wyrVotes } from "@/platform/database/wyr-schema";
@@ -18,6 +19,31 @@ export interface RecordVoteParams {
 export interface RecordAggregateVoteParams {
   readonly questionId: string;
   readonly option: "A" | "B";
+  readonly submissionId?: string | undefined;
+}
+
+export class VoteStatsReadAfterWriteError extends Error {
+  readonly questionId: string;
+  readonly option: "A" | "B";
+
+  constructor(questionId: string, option: "A" | "B", cause: unknown) {
+    super("Vote was recorded, but updated statistics could not be read", { cause });
+    this.name = "VoteStatsReadAfterWriteError";
+    this.questionId = questionId;
+    this.option = option;
+  }
+}
+
+const UUID_V4_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+function buildAggregateRecordToken(questionId: string, submissionId?: string): string {
+  if (submissionId && UUID_V4_PATTERN.test(submissionId)) {
+    const hash = createHash("sha256")
+      .update(`${questionId}\0${submissionId.toLowerCase()}`)
+      .digest("hex");
+    return `aggregate:${hash}`;
+  }
+  return `aggregate:${crypto.randomUUID()}`;
 }
 
 export type ApplicationDb = typeof defaultDb;
@@ -188,12 +214,16 @@ export async function recordVote(
     });
 
   // 写入成功后直接复用已知 option，仅执行单次聚合查询，省去多余个人投票回查
-  const stats = await getQuestionVoteStats(questionId, undefined, options);
-  return {
-    ...stats,
-    hasVoted: true,
-    selectedOption: option,
-  };
+  try {
+    const stats = await getQuestionVoteStats(questionId, undefined, options);
+    return {
+      ...stats,
+      hasVoted: true,
+      selectedOption: option,
+    };
+  } catch (error) {
+    throw new VoteStatsReadAfterWriteError(questionId, option, error);
+  }
 }
 
 /**
@@ -201,15 +231,17 @@ export async function recordVote(
  *
  * The database row receives a server-generated per-vote record token that is
  * never returned to the browser and is never reused to recognize a person or
- * browser over time. The selected A/B value is therefore retained only as an
- * anonymous aggregate contribution rather than as a user-to-choice link.
+ * browser over time. When a transient per-submission idempotency UUID is
+ * supplied for retry recovery of the same click, the token is deterministically
+ * scoped to (questionId, submissionId) so retrying an uncertain submission
+ * never double-counts.
  */
 export async function recordAggregateOnlyVote(
   params: RecordAggregateVoteParams,
   options?: VotingServiceOptions,
 ): Promise<VoteStats> {
   const db = await resolveDb(options?.db);
-  const { questionId, option } = params;
+  const { questionId, option, submissionId } = params;
 
   if (option !== "A" && option !== "B") {
     throw new Error(`Invalid option '${option}', must be 'A' or 'B'`);
@@ -230,23 +262,33 @@ export async function recordAggregateOnlyVote(
   }
 
   const now = new Date();
+  const recordToken = buildAggregateRecordToken(questionId, submissionId);
 
-  await db.insert(wyrVotes).values({
-    id: crypto.randomUUID(),
-    questionId,
-    // This is a per-vote storage token, not a reusable voter/browser identifier.
-    anonymousVoterId: `aggregate:${crypto.randomUUID()}`,
-    selectedOption: option,
-    createdAt: now,
-    updatedAt: now,
-  });
+  await db
+    .insert(wyrVotes)
+    .values({
+      id: crypto.randomUUID(),
+      questionId,
+      // Per-vote/per-submission aggregate storage token, never a reusable child/browser ID.
+      anonymousVoterId: recordToken,
+      selectedOption: option,
+      createdAt: now,
+      updatedAt: now,
+    })
+    .onConflictDoNothing({
+      target: [wyrVotes.questionId, wyrVotes.anonymousVoterId],
+    });
 
-  const stats = await getQuestionVoteStats(questionId, undefined, options);
-  return {
-    ...stats,
-    hasVoted: true,
-    selectedOption: option,
-  };
+  try {
+    const stats = await getQuestionVoteStats(questionId, undefined, options);
+    return {
+      ...stats,
+      hasVoted: true,
+      selectedOption: option,
+    };
+  } catch (error) {
+    throw new VoteStatsReadAfterWriteError(questionId, option, error);
+  }
 }
 
 /** Public aggregate summaries for one Finder page; no voter identity lookup. */

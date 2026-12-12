@@ -48,6 +48,33 @@ export function calculateQrModuleSizeMm(
   return physicalSizeMm / totalModules;
 }
 
+const qrSyncSvgCache = new Map<string, string>();
+/**
+ * Synchronous SVG QR fallback for browser-menu printing (`beforeprint`) when
+ * async PNG QR generation has not yet populated `printQrData`. Keeps initial
+ * page load zero-cost while ensuring native menu prints still carry scannable QRs.
+ */
+export function getSyncQrSvgDataUrl(url: string, margin: number = PRINT_QR_CONFIG.margin): string {
+  const key = `${margin}:${url}`;
+  const cached = qrSyncSvgCache.get(key);
+  if (cached) return cached;
+  const qr = QRCode.create(url, { errorCorrectionLevel: PRINT_QR_CONFIG.errorCorrectionLevel });
+  const size = qr.modules.size;
+  const total = size + margin * 2;
+  let path = "";
+  for (let row = 0; row < size; row += 1) {
+    for (let col = 0; col < size; col += 1) {
+      if (qr.modules.get(row, col)) {
+        path += `M${col + margin},${row + margin}h1v1h-1z`;
+      }
+    }
+  }
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${total} ${total}" shape-rendering="crispEdges"><rect width="${total}" height="${total}" fill="#fff"/><path fill="#000" d="${path}"/></svg>`;
+  const dataUrl = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+  qrSyncSvgCache.set(key, dataUrl);
+  return dataUrl;
+}
+
 const qrDataUrlCache = new Map<string, string>();
 export async function getQrDataUrl(
   url: string,

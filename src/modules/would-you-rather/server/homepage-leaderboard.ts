@@ -2,6 +2,7 @@ import "server-only";
 
 import { unstable_cache } from "next/cache";
 import { createLogger } from "@/platform/observability/logger";
+import { summarizeErrorForLogging } from "@/platform/observability/redact";
 import { projectQuestionsForClient } from "../data/questions";
 import {
   rankLeaderboard,
@@ -73,7 +74,7 @@ export async function loadHomepageLeaderboard(): Promise<LeaderboardResult> {
     return { status: "ready", snapshot };
   } catch (error) {
     circuitOpenUntil = Date.now() + FAILURE_CIRCUIT_MS;
-    logger.error("homepage_leaderboard_load_failed", { error });
+    logger.error("homepage_leaderboard_load_failed", summarizeErrorForLogging(error));
     return { status: "unavailable" };
   }
 }

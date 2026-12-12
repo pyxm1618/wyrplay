@@ -9,6 +9,7 @@ import {
 } from "@/modules/would-you-rather";
 import { getLeaderboardSnapshot } from "@/modules/would-you-rather/server";
 import { createLogger } from "@/platform/observability/logger";
+import { summarizeErrorForLogging } from "@/platform/observability/redact";
 import { currentSeoEnvironment } from "@/platform/seo/environment-policy";
 import { metadataForRoute } from "@/platform/seo/metadata";
 import "./leaderboard.css";
@@ -39,7 +40,7 @@ export default async function LeaderboardsRoute() {
       snapshot: projectLeaderboardSnapshot(await getLeaderboardSnapshot()),
     };
   } catch (error) {
-    logger.error("leaderboards_snapshot_load_failed", { error });
+    logger.error("leaderboards_snapshot_load_failed", summarizeErrorForLogging(error));
     // The failure is handled by an explicit unavailable state and retry action.
     // Do not turn database failures into zero votes or expose database details.
     result = { status: "unavailable" };

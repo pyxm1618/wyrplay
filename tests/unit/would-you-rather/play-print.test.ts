@@ -13,6 +13,7 @@ import { createPrintLayout, wrapPrintText } from "@/modules/would-you-rather/dom
 import {
   getCardPlayUrl,
   getSheetPagePlayUrl,
+  getSyncQrSvgDataUrl,
   calculateQrModuleSizeMm,
   createVectorPdf,
   PRINT_QR_CONFIG,
@@ -329,6 +330,16 @@ describe("play and print sets", () => {
         origin,
       );
       expect(pageUrl1).toBe(pageUrl2);
+    });
+
+    it("generates a synchronous SVG QR data URL fallback for browser-menu printing", () => {
+      const url = getCardPlayUrl(QUESTIONS_DATABASE[0]!, origin);
+      const dataUrl = getSyncQrSvgDataUrl(url);
+      expect(dataUrl.startsWith("data:image/svg+xml;charset=utf-8,")).toBe(true);
+      const decoded = decodeURIComponent(dataUrl.slice("data:image/svg+xml;charset=utf-8,".length));
+      expect(decoded).toContain("<svg ");
+      expect(decoded).toContain("<path ");
+      expect(getSyncQrSvgDataUrl(url)).toBe(dataUrl);
     });
   });
 });

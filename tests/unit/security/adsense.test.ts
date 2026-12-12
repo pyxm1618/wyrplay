@@ -91,10 +91,10 @@ describe("AdSense activation boundary", () => {
     ).toThrow("AdSense strict CSP requires a nonce");
   });
 
-  it("keeps AdSense and Kids ad-free disclosures accurate", () => {
+  it("keeps AdSense and Kids ad-free disclosures accurate without contradictory claims", () => {
     const privacy = JSON.stringify(legalConfig.content.privacy);
     expect(privacy).not.toMatch(
-      /preparing to use Google AdSense|AdSense ad serving is not currently|no advertisements are currently/,
+      /preparing to use Google AdSense|AdSense ad serving is not currently|no advertisements are currently|Kids collection may (?:serve|display) Google AdSense/i,
     );
     for (const disclosure of [
       "Google AdSense",

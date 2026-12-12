@@ -133,3 +133,117 @@ test("a late POST error cannot leak into the next question", async ({ page }) =>
   await expect(page.locator("#play [role=alert]")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Choose option A", exact: true })).toBeEnabled();
 });
+
+test("Kids vote write-succeeded / stats-failed (503) locks double-voting and refreshes via GET only", async ({
+  page,
+}) => {
+  const postSubmissions: string[] = [];
+  let getCount = 0;
+
+  await page.route("**/api/wyr/kids-vote**", async (route) => {
+    if (route.request().method() === "GET") {
+      getCount += 1;
+      await route.fulfill({
+        json:
+          getCount === 1
+            ? emptyStats
+            : {
+                ...emptyStats,
+                votesA: 1,
+                total: 1,
+                percentageA: 100,
+                percentageB: 0,
+              },
+      });
+      return;
+    }
+    const payload = route.request().postDataJSON() as { submissionId?: string; option: string };
+    postSubmissions.push(payload.submissionId ?? "");
+    await route.fulfill({
+      status: 503,
+      json: {
+        error: "Your vote was recorded, but updated results are temporarily unavailable.",
+        code: "vote_recorded_stats_unavailable",
+        voteRecorded: true,
+        selectedOption: payload.option,
+      },
+    });
+  });
+
+  await page.goto("/would-you-rather-questions-for-kids");
+  const firstChoice = page.locator("#play .kids-choice").first();
+  await expect(firstChoice).toBeEnabled();
+  await firstChoice.click();
+
+  const alert = page.locator("#play [role=alert]");
+  await expect(alert).toContainText("Your vote was recorded");
+  await expect(page.locator("#play .kids-choice").nth(1)).toBeDisabled();
+
+  await alert.getByRole("button", { name: "Refresh results" }).click();
+  await expect(alert).toHaveCount(0);
+  expect(postSubmissions).toHaveLength(1);
+  expect(getCount).toBeGreaterThanOrEqual(2);
+});
+
+test("Kids vote 500 uncertain outcome retries with the exact same submissionId and 429 definite rejection allows fresh retry", async ({
+  page,
+}) => {
+  const postPayloads: Array<{ option: string; submissionId?: string }> = [];
+  let attempt = 0;
+
+  await page.route("**/api/wyr/kids-vote**", async (route) => {
+    if (route.request().method() === "GET") {
+      await route.fulfill({ json: emptyStats });
+      return;
+    }
+    const payload = route.request().postDataJSON() as { option: string; submissionId?: string };
+    postPayloads.push(payload);
+    attempt += 1;
+    if (attempt === 1) {
+      await route.fulfill({
+        status: 429,
+        headers: { "Retry-After": "5" },
+        json: { error: "Vote rate limit exceeded" },
+      });
+      return;
+    }
+    if (attempt === 2) {
+      await route.fulfill({ status: 500, json: { error: "Transient server error" } });
+      return;
+    }
+    await route.fulfill({
+      json: {
+        ...emptyStats,
+        hasVoted: true,
+        selectedOption: payload.option,
+        votesB: 1,
+        total: 1,
+        percentageA: 0,
+        percentageB: 100,
+      },
+    });
+  });
+
+  await page.goto("/would-you-rather-questions-for-kids");
+  // Attempt 1: definite 429 rejection on A -> user can switch to B with a new submissionId
+  await page.locator("#play .kids-choice").nth(0).click();
+  const alert = page.locator("#play [role=alert]");
+  await expect(alert).toContainText("wait 5 seconds");
+  await expect(page.locator("#play .kids-choice").nth(1)).toBeEnabled();
+
+  // Attempt 2: 500 uncertain outcome on B -> locks A, retry must reuse exact same submissionId
+  await page.locator("#play .kids-choice").nth(1).click();
+  await expect(alert).toContainText("Transient server error");
+  await expect(page.locator("#play .kids-choice").nth(0)).toBeDisabled();
+
+  // Attempt 3: Retry sends exact same submissionId and recovers
+  await alert.getByRole("button", { name: "Retry" }).click();
+  await expect(alert).toHaveCount(0);
+
+  expect(postPayloads).toHaveLength(3);
+  expect(postPayloads[0]?.submissionId).toBeTruthy();
+  expect(postPayloads[1]?.submissionId).toBeTruthy();
+  expect(postPayloads[1]?.submissionId).not.toBe(postPayloads[0]?.submissionId);
+  expect(postPayloads[2]?.submissionId).toBe(postPayloads[1]?.submissionId);
+  expect(postPayloads[2]?.option).toBe("B");
+});

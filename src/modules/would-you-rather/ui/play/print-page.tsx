@@ -33,6 +33,7 @@ import {
   getSheetPagePlayUrl,
   getQrDataUrl,
   getQrImage,
+  getSyncQrSvgDataUrl,
   getVisualImage,
   PRINT_QR_CONFIG,
 } from "./print-renderer";
@@ -1008,7 +1009,8 @@ function PrintPageContent({
                         typeof window !== "undefined"
                           ? getSheetPagePlayUrl(placements, window.location.origin)
                           : getSheetPagePlayUrl(placements);
-                      const qrSrc = printQrData.get(pagePlayUrl);
+                      const qrSrc =
+                        printQrData.get(pagePlayUrl) ?? getSyncQrSvgDataUrl(pagePlayUrl);
                       return (
                         <div style={{ textAlign: "right" }}>
                           {qrSrc ? (
@@ -1071,7 +1073,8 @@ function PrintPageContent({
                             typeof window !== "undefined"
                               ? getCardPlayUrl(p.question, window.location.origin)
                               : getCardPlayUrl(p.question);
-                          const qrSrc = printQrData.get(cardPlayUrl);
+                          const qrSrc =
+                            printQrData.get(cardPlayUrl) ?? getSyncQrSvgDataUrl(cardPlayUrl);
                           return qrSrc ? (
                             <img
                               src={qrSrc}

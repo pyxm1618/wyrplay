@@ -52,7 +52,7 @@ describe("Wave 2-A interactive & accessibility fixes", () => {
     expect(source).toContain(
       'appearance === "illustrated-kids" || Boolean(question && isKidsCollectionQuestion(question))',
     );
-    expect(source).toContain("Network error — your vote may already be counted.");
+    expect(source).toContain("submissionId");
     expect(source).toContain("Refresh results");
     expect(source).toContain("Retry-After");
     expect(source).toContain("HTMLSelectElement");
