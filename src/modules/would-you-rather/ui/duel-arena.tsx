@@ -96,6 +96,10 @@ export function DuelArena({
   const [refreshCount, setRefreshCount] = useState(0);
   const activeRequestIdRef = useRef(0);
   const pendingSubmissionRef = useRef<PendingSubmission | null>(null);
+  const recordedWithoutStatsRef = useRef<{
+    readonly questionId: string;
+    readonly option: "A" | "B";
+  } | null>(null);
   const arenaRef = useRef<HTMLElement | null>(null);
 
   // 单张轻量预取下一题优化插画（动态对齐当前已渲染插画的真实尺寸参数，防止不同 DPR/viewport 导致缓存未命中与重复下载）
@@ -135,6 +139,9 @@ export function DuelArena({
     if (pendingSubmissionRef.current?.questionId !== currentQuestionId) {
       pendingSubmissionRef.current = null;
     }
+    if (recordedWithoutStatsRef.current?.questionId !== currentQuestionId) {
+      recordedWithoutStatsRef.current = null;
+    }
   }, [currentQuestionId]);
 
   // 1. 读取当前题目的投票状态 (标准异步 fetch，带 AbortController 与 ignore 清理函数)
@@ -165,8 +172,8 @@ export function DuelArena({
           // Do not let an anonymous aggregate GET erase an unresolved uncertain submission
           // or forget a confirmed vote whose stats read had failed.
           const confirmedOption =
-            recordedWithoutStats?.questionId === currentQuestionId
-              ? recordedWithoutStats.option
+            recordedWithoutStatsRef.current?.questionId === currentQuestionId
+              ? recordedWithoutStatsRef.current.option
               : null;
           setVoteStats(
             confirmedOption && !parsed.hasVoted
@@ -180,6 +187,7 @@ export function DuelArena({
             setErrorQuestionId(null);
             setFailedAction(null);
             if (confirmedOption) {
+              recordedWithoutStatsRef.current = null;
               setRecordedWithoutStats(null);
             }
           }
@@ -207,7 +215,7 @@ export function DuelArena({
       ignore = true;
       controller.abort();
     };
-  }, [currentQuestionId, refreshCount, voteEndpoint, recordedWithoutStats]);
+  }, [currentQuestionId, refreshCount, voteEndpoint]);
 
   // 2. 提交投票或改选 (鼠标与键盘走完全一致的逻辑；支持单次提交级幂等恢复)
   const handleVote = useCallback(
@@ -283,10 +291,12 @@ export function DuelArena({
               errData.selectedOption === "A" || errData.selectedOption === "B"
                 ? errData.selectedOption
                 : option;
-            setRecordedWithoutStats({
+            const committed = {
               questionId: currentQuestionId,
               option: committedOption,
-            });
+            };
+            recordedWithoutStatsRef.current = committed;
+            setRecordedWithoutStats(committed);
             setSubmittingQuestionId(null);
             setErrorQuestionId(currentQuestionId);
             setFailedAction({ type: "read" });
@@ -334,6 +344,7 @@ export function DuelArena({
         const parsed = parseVoteStats(data);
         if (requestId === activeRequestIdRef.current) {
           pendingSubmissionRef.current = null;
+          recordedWithoutStatsRef.current = null;
           setRecordedWithoutStats(null);
           setVoteStats(parsed);
           setLoadedQuestionId(currentQuestionId);
