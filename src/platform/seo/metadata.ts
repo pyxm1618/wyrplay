@@ -49,7 +49,7 @@ function indexableMetadata(
       url: policy.emitCanonical ? localizedCanonical : undefined,
       siteName: registry.site.siteName,
       locale,
-      images: [{ url: image }],
+      images: [{ url: image, width: 1200, height: 630, alt: copy.title }],
     },
     twitter: {
       card: "summary_large_image",

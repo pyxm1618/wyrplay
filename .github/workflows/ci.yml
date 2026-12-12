@@ -249,7 +249,7 @@ jobs:
 
   cloudflare-build:
     name: Cloudflare Production Build
-    if: github.event_name == 'pull_request'
+    if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     env:
       GA4_MEASUREMENT_ID: G-MZM90QN1VJ
@@ -269,7 +269,7 @@ jobs:
   deploy:
     name: Production Deploy
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [quality, performance, browser, e2e, clean-setup]
+    needs: [quality, performance, browser, e2e, clean-setup, cloudflare-build]
     runs-on: ubuntu-latest
     environment: production
     concurrency:

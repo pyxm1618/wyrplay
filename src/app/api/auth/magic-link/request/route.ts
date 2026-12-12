@@ -10,9 +10,12 @@ import { verifyTurnstileToken } from "@/platform/auth/turnstile";
 import { env } from "@/platform/config/env";
 import { db } from "@/platform/database/application-database";
 import { recordOperationalSecurityEvent } from "@/platform/observability/operational-events";
+import { readBoundedJson } from "@/platform/security/bounded-request-body";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+
+const MAX_MAGIC_LINK_REQUEST_BODY_BYTES = 16 * 1024;
 
 const requestSchema = z.object({
   email: z.email().max(320),
@@ -37,7 +40,11 @@ export async function POST(request: Request): Promise<Response> {
     return Response.json({ error: "invalid_content_type" }, { status: 415 });
   }
 
-  const parsed = requestSchema.safeParse(await request.json().catch(() => null));
+  const body = await readBoundedJson(request, MAX_MAGIC_LINK_REQUEST_BODY_BYTES);
+  if (!body.ok) {
+    return body.response;
+  }
+  const parsed = requestSchema.safeParse(body.value);
   if (!parsed.success) {
     return Response.json({ error: "invalid_request" }, { status: 400 });
   }
@@ -51,6 +58,12 @@ export async function POST(request: Request): Promise<Response> {
 
   const email = normalizeEmail(parsed.data.email);
   const clientIp = extractTrustedClientIp(request.headers, env.appEnv);
+  if (env.appEnv !== "local" && env.appEnv !== "test" && clientIp === "unknown") {
+    return Response.json(
+      { error: "client_ip_unavailable" },
+      { status: 503, headers: { "cache-control": "no-store" } },
+    );
+  }
   const now = new Date();
   await recordOperationalSecurityEvent(db, {
     eventType: "magic_link_request",

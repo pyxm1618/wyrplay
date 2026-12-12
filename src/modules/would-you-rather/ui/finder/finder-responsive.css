@@ -483,3 +483,13 @@
     max-width: 75ch;
   }
 }
+
+@media (prefers-reduced-motion: reduce) {
+  .finder-page,
+  .finder-page * {
+    scroll-behavior: auto;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

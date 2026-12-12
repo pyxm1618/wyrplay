@@ -1,7 +1,11 @@
 import type { AgeGroup, Question, VoteStats } from "../types";
-import { filterQuestions, type QuestionFilterCriteria } from "./filter-questions";
+import {
+  filterQuestions,
+  isKidsCollectionQuestion,
+  type QuestionFilterCriteria,
+} from "./filter-questions";
 
-export type FinderAge = "kids" | "teens" | "adults" | "7-9" | "10-12";
+export type FinderAge = "kids" | "teens" | "adults" | "4-6" | "7-9" | "10-12";
 export interface FinderCriteria extends Omit<QuestionFilterCriteria, "ageGroup" | "onlyApproved"> {
   readonly age?: FinderAge;
 }
@@ -9,17 +13,22 @@ const ageGroups: Record<FinderAge, readonly AgeGroup[]> = {
   kids: ["4-6", "7-9", "10-12"],
   teens: ["13-17"],
   adults: ["18+"],
+  "4-6": ["4-6"],
   "7-9": ["7-9"],
   "10-12": ["10-12"],
 };
+const KIDS_FINDER_AGES: ReadonlySet<FinderAge> = new Set(["kids", "4-6", "7-9", "10-12"]);
 export function filterFinderQuestions(
   questions: readonly Question[],
   criteria: FinderCriteria,
 ): readonly Question[] {
   const { age, ...otherCriteria } = criteria;
-  return filterQuestions(questions, { ...otherCriteria, onlyApproved: true }).filter(
-    (q) => !age || q.ageGroups.some((group) => ageGroups[age].includes(group)),
-  );
+  return filterQuestions(questions, { ...otherCriteria, onlyApproved: true }).filter((q) => {
+    if (!age) return true;
+    if (!q.ageGroups.some((group) => ageGroups[age].includes(group))) return false;
+    if (KIDS_FINDER_AGES.has(age) && !isKidsCollectionQuestion(q)) return false;
+    return true;
+  });
 }
 export function questionPage(questions: readonly Question[], requestedPage: number) {
   const totalPages = Math.ceil(questions.length / 10);

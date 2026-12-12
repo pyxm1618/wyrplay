@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { QUESTIONS_DATABASE } from "@/modules/would-you-rather/data/questions";
+import { isKidsCollectionQuestion } from "@/modules/would-you-rather/domain/filter-questions";
 import {
   filterFinderQuestions,
   questionPage,
@@ -7,6 +8,7 @@ import {
   parseSavedQuestionIds,
   parseVoteStats,
 } from "@/modules/would-you-rather/domain/finder";
+import { parseFinderSession } from "@/modules/would-you-rather/domain/play-session";
 
 describe("finder integration contracts", () => {
   it("uses the approved source bank and intersects broad Kids with other dimensions", () => {
@@ -26,6 +28,41 @@ describe("finder integration contracts", () => {
       ),
     ).toBe(true);
     expect(filterFinderQuestions(bank, { searchKeyword: "no-match-xyz" })).toEqual([]);
+  });
+  it("supports age 4-6 and enforces isKidsCollectionQuestion across all child age filters", () => {
+    const unsafeChildTagged = {
+      ...QUESTIONS_DATABASE[0]!,
+      id: "wyr-999901",
+      reviewStatus: "approved" as const,
+      ageGroups: ["4-6", "7-9", "10-12"] as const,
+      ageBands: ["4-6", "7-9", "10-12"] as const,
+      safety: { kidsSafe: false, classroomSafe: false, familySafe: false },
+      suitability: {
+        kids: "unsuitable" as const,
+        family: "unsuitable" as const,
+        classroom: "unsuitable" as const,
+        workplace: "unreviewed" as const,
+      },
+    };
+    const bank = [...QUESTIONS_DATABASE, unsafeChildTagged];
+    for (const age of ["kids", "4-6", "7-9", "10-12"] as const) {
+      const matched = filterFinderQuestions(bank, { age });
+      expect(matched.length).toBeGreaterThan(0);
+      expect(matched.every((q) => isKidsCollectionQuestion(q))).toBe(true);
+      expect(matched.some((q) => q.id === unsafeChildTagged.id)).toBe(false);
+    }
+    const restored = parseFinderSession(
+      JSON.stringify({
+        query: "",
+        keyword: "",
+        draft: { age: "4-6" },
+        criteria: { age: "4-6" },
+        pageNumber: 1,
+        selected: [],
+      }),
+    );
+    expect(restored.criteria.age).toBe("4-6");
+    expect(restored.draft.age).toBe("4-6");
   });
   it("paginates all 512 identities exactly once and clamps stale pages after filtering", () => {
     const totalPages = Math.ceil(QUESTIONS_DATABASE.length / 10);
@@ -88,7 +125,7 @@ describe("Finder artwork distribution", () => {
 it("avoids extreme repeats across all 2160 supported filter combinations", () => {
   const bank = filterFinderQuestions(QUESTIONS_DATABASE, {});
   const mapping = questionArtworks(bank);
-  for (const age of [undefined, "kids", "teens", "adults", "7-9", "10-12"] as const)
+  for (const age of [undefined, "kids", "teens", "adults", "4-6", "7-9", "10-12"] as const)
     for (const tone of [undefined, "funny", "weird", "deep"] as const)
       for (const relationship of [undefined, "friends", "couples", "family", "coworkers"] as const)
         for (const occasion of [

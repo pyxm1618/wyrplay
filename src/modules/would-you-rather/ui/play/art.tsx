@@ -7,21 +7,28 @@ export function PlayArtwork() {
       <i className="blob pink" />
       <i className="blob blue-bottom" />
       <i className="blob yellow-bottom" />
-      <img className="art-star" src="/play-art/star.png" alt="" />
-      <img className="art-question" src="/play-art/question.png" alt="" />
+      <img className="art-star" src="/play-art/star.png" alt="" width={84} height={99} />
+      <img className="art-question" src="/play-art/question.png" alt="" width={80} height={114} />
     </div>
   );
 }
-export function PlayHeading({ question }: { readonly question: string }) {
+export function PlayHeading({
+  question,
+  as = "h1",
+}: {
+  readonly question: string;
+  readonly as?: "h1" | "h2";
+}) {
+  const HeadingTag = as;
   return (
     <div className="play-heading">
-      <img className="heading-crown" src="/finder/assets/crown.png" alt="" />
-      <h1>
+      <img className="heading-crown" src="/finder/assets/crown.png" alt="" width={85} height={70} />
+      <HeadingTag>
         Would You{" "}
         <span className="word-rather">
           <i>Rath</i>er?
         </span>
-      </h1>
+      </HeadingTag>
       <p>{question}</p>
     </div>
   );
@@ -66,7 +73,7 @@ export function OptionPanels({
             />
           </div>
         ) : (
-          <img className="option-symbol" src="/play-art/clock.png" alt="" />
+          <img className="option-symbol" src="/play-art/clock.png" alt="" width={87} height={87} />
         )}
         <h2>{a}</h2>
         {childrenA}
@@ -94,7 +101,7 @@ export function OptionPanels({
             />
           </div>
         ) : (
-          <img className="option-symbol" src="/play-art/rocket.png" alt="" />
+          <img className="option-symbol" src="/play-art/rocket.png" alt="" width={87} height={87} />
         )}
         <h2>{b}</h2>
         {childrenB}

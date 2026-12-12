@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
 
 import { legalConfig } from "@/config/legal.config";
-import { isAdSenseRoute } from "@/platform/advertising/adsense-routes";
+import { crossesDocumentBoundary, isAdSenseRoute } from "@/platform/advertising/adsense-routes";
 import { buildContentSecurityPolicy } from "@/platform/security/content-security-policy";
 
-const enabled = ["/", "/would-you-rather-questions-for-kids"];
+const enabled = ["/"];
 const excluded = [
+  "/would-you-rather-questions-for-kids",
   "/questions",
   "/funny-would-you-rather-questions",
   "/hard-would-you-rather-questions",
@@ -38,6 +39,17 @@ const excluded = [
 describe("AdSense activation boundary", () => {
   it.each(enabled)("enables exactly %s", (route) => expect(isAdSenseRoute(route)).toBe(true));
   it.each(excluded)("excludes %s", (route) => expect(isAdSenseRoute(route)).toBe(false));
+
+  it("enforces document boundary navigation between AdSense home and ad-free Kids", () => {
+    expect(crossesDocumentBoundary("/", "/would-you-rather-questions-for-kids")).toBe(true);
+    expect(crossesDocumentBoundary("/would-you-rather-questions-for-kids", "/")).toBe(true);
+    expect(crossesDocumentBoundary("/questions", "/would-you-rather-questions-for-kids")).toBe(
+      true,
+    );
+    expect(crossesDocumentBoundary("/would-you-rather-questions-for-kids", "/find-questions")).toBe(
+      true,
+    );
+  });
 
   it("uses nonce-based strict CSP only for the opt-in policy", () => {
     const baseline = {
@@ -79,10 +91,10 @@ describe("AdSense activation boundary", () => {
     ).toThrow("AdSense strict CSP requires a nonce");
   });
 
-  it("keeps AdSense and Kids disclosures without obsolete activation claims", () => {
+  it("keeps AdSense and Kids ad-free disclosures accurate without contradictory claims", () => {
     const privacy = JSON.stringify(legalConfig.content.privacy);
     expect(privacy).not.toMatch(
-      /preparing to use Google AdSense|AdSense ad serving is not currently|no advertisements are currently/,
+      /preparing to use Google AdSense|AdSense ad serving is not currently|no advertisements are currently|Kids collection may (?:serve|display) Google AdSense/i,
     );
     for (const disclosure of [
       "Google AdSense",
@@ -93,7 +105,7 @@ describe("AdSense activation boundary", () => {
       "https://policies.google.com/technologies/partner-sites",
       "Children's Privacy",
       "does not use Kids voting data for behavioral advertising or profiling",
-      "The Kids collection may serve Google AdSense advertising subject to child-directed age treatment",
+      "WYRPlay does not serve Google AdSense advertising on the Kids collection",
       "personalized advertising and remarketing are not used for Kids",
     ])
       expect(privacy).toContain(disclosure);

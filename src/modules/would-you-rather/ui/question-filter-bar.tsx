@@ -113,7 +113,7 @@ export function QuestionFilterBar({
                 aria-pressed={selectedAgeGroup === age}
                 className={`${filterBtnBase} ${
                   selectedAgeGroup === age
-                    ? "bg-[#e27d32] text-white"
+                    ? "bg-[#9c4307] text-white"
                     : "border border-border bg-surface text-black dark:text-white hover:border-foreground/40"
                 }`}
               >
@@ -147,7 +147,7 @@ export function QuestionFilterBar({
                 aria-pressed={selectedRelationship === rel}
                 className={`${filterBtnBase} capitalize ${
                   selectedRelationship === rel
-                    ? "bg-[#19a4b8] text-white"
+                    ? "bg-[#0e6d7c] text-white"
                     : "border border-border bg-surface text-black dark:text-white hover:border-foreground/40"
                 }`}
               >
@@ -226,7 +226,7 @@ export function QuestionFilterBar({
                 aria-pressed={selectedTone === tone}
                 className={`${filterBtnBase} capitalize ${
                   selectedTone === tone
-                    ? "bg-[#e27d32] text-white"
+                    ? "bg-[#9c4307] text-white"
                     : "border border-border bg-surface text-black dark:text-white hover:border-foreground/40"
                 }`}
               >
@@ -272,7 +272,7 @@ export function QuestionFilterBar({
 
         {/* 结果统计与清除栏 */}
         <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3 text-xs">
-          <span className="font-medium text-muted">
+          <span className="font-medium text-muted" aria-live="polite">
             {totalCount === 0 ? (
               <span>0 playable dilemmas (questions undergoing editorial review)</span>
             ) : (
@@ -287,7 +287,7 @@ export function QuestionFilterBar({
             <button
               type="button"
               onClick={onClearFilters}
-              className="inline-flex min-h-9 min-w-9 items-center justify-center rounded-lg px-3 py-2 font-semibold text-[#e27d32] underline-offset-2 transition hover:bg-[#e27d32]/10 hover:underline"
+              className="inline-flex min-h-9 min-w-9 items-center justify-center rounded-lg px-3 py-2 font-semibold text-[#9c4307] dark:text-[#f0893f] underline-offset-2 transition hover:bg-[#9c4307]/10 dark:hover:bg-[#f0893f]/15 hover:underline"
             >
               Clear all filters
             </button>

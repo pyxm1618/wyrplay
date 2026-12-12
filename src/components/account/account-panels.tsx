@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
-import type { Question, LeaderboardResult } from "@/modules/would-you-rather";
+import { questionPoolUrl, type Question, type LeaderboardResult } from "@/modules/would-you-rather";
 import { AccountIcon } from "./account-icons";
 const categories = [
   ["All", ""],
@@ -15,9 +15,6 @@ const categories = [
   ["🤖 Future", "future"],
   ["🎮 Superpower", "superpowers"],
 ] as const;
-function poolUrl(path: string, questions: readonly Question[]) {
-  return `${path}?${new URLSearchParams({ set: questions.map((q) => q.id).join(",") })}`;
-}
 export function SavedLibrary({
   questions,
   ready,
@@ -78,6 +75,7 @@ export function SavedLibrary({
       <nav className="library-categories" aria-label="Saved question categories">
         {categories.map(([label, key]) => (
           <button
+            type="button"
             key={key}
             className={category === key ? "active" : ""}
             aria-pressed={category === key}
@@ -101,20 +99,20 @@ export function SavedLibrary({
           <p>Play them again, use them for a game, or print a set!</p>
         </div>
         {chosen.length ? (
-          <Link className="library-action" href={poolUrl("/play", chosen)}>
+          <Link className="library-action" href={questionPoolUrl("/play", chosen)}>
             ▶ Play Selected ({chosen.length})
           </Link>
         ) : (
-          <button className="library-action" disabled>
+          <button type="button" className="library-action" disabled>
             ▶ Play Selected (0)
           </button>
         )}
         {ready && printPool.length ? (
-          <Link className="library-action" href={poolUrl("/print", printPool)}>
+          <Link className="library-action" href={questionPoolUrl("/print", printPool)}>
             ▣ Print / Customize
           </Link>
         ) : (
-          <button className="library-action" disabled>
+          <button type="button" className="library-action" disabled>
             ▣ Print / Customize
           </button>
         )}
@@ -137,7 +135,7 @@ export function SavedLibrary({
                   )
                 }
               />
-              <button className="library-title" onClick={() => onPlay(q.id)}>
+              <button type="button" className="library-title" onClick={() => onPlay(q.id)}>
                 {q.question
                   .replace(/^would you rather\s+/i, "")
                   .replace(/^./, (letter) => letter.toUpperCase())}
@@ -157,12 +155,14 @@ export function SavedLibrary({
                   : new Intl.NumberFormat("en", { notation: "compact" }).format(count)}{" "}
                 votes
               </span>
-              <button className="library-action" onClick={() => onPlay(q.id)}>
+              <button type="button" className="library-action" onClick={() => onPlay(q.id)}>
                 ▶ Play
               </button>
               <details>
                 <summary aria-label={`Options for ${q.question}`}>•••</summary>
-                <button onClick={() => onRemove(q.id)}>Remove from saved</button>
+                <button type="button" onClick={() => onRemove(q.id)}>
+                  Remove from saved
+                </button>
               </details>
             </article>
           );
@@ -186,11 +186,12 @@ export function SavedLibrary({
       </div>
       {pages > 1 && (
         <nav className="library-pagination" aria-label="Saved question pages">
-          <button disabled={current === 1} onClick={() => setPage(current - 1)}>
+          <button type="button" disabled={current === 1} onClick={() => setPage(current - 1)}>
             ←
           </button>
           {Array.from({ length: pages }, (_, i) => i + 1).map((n) => (
             <button
+              type="button"
               key={n}
               aria-label={`Page ${n}`}
               aria-current={n === current ? "page" : undefined}
@@ -200,7 +201,7 @@ export function SavedLibrary({
               {n}
             </button>
           ))}
-          <button disabled={current === pages} onClick={() => setPage(current + 1)}>
+          <button type="button" disabled={current === pages} onClick={() => setPage(current + 1)}>
             →
           </button>
         </nav>

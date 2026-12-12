@@ -11,6 +11,24 @@ interface WorkerContext {
   passThroughOnException(): void;
 }
 
+const ALLOWED_STATIC_IMAGE_PREFIXES = [
+  "/home-art/",
+  "/kids-art/",
+  "/leaderboard-art/",
+  "/play-art/",
+  "/status-art/",
+  "/account-art/",
+  "/brand/",
+  "/finder/assets/",
+] as const;
+
+function isAllowedStaticImageTarget(imageTarget: string | null): boolean {
+  return (
+    imageTarget !== null &&
+    ALLOWED_STATIC_IMAGE_PREFIXES.some((prefix) => imageTarget.startsWith(prefix))
+  );
+}
+
 const cloudflareWorker = {
   fetch(request: Request, env: WorkerEnvironment, ctx: WorkerContext): Promise<Response> {
     return withRequestDatabase(
@@ -28,7 +46,7 @@ const cloudflareWorker = {
         const imageTarget = url.searchParams.get("url");
         if (
           url.pathname.startsWith("/_next/image") &&
-          imageTarget?.startsWith("/home-art/") &&
+          isAllowedStaticImageTarget(imageTarget) &&
           response.status === 200 &&
           !response.headers.get("Cache-Control")
         ) {

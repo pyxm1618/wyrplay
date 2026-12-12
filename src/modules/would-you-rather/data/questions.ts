@@ -1,4 +1,6 @@
 import rawQuestionsJson from "../../../../content/question-bank/questions.json";
+import { isKidsCollectionQuestion } from "../domain/filter-questions";
+import { hasQuestionVisual } from "./question-visuals";
 import type {
   AgeGroup,
   Difficulty,
@@ -7,6 +9,7 @@ import type {
   Question,
   Relationship,
   ReviewStatus,
+  SuitabilityRating,
   Tone,
   Topic,
 } from "../types";
@@ -18,37 +21,56 @@ export {
   STYLE_CATEGORIES,
 } from "./collections";
 
-interface RawQuestionSchema {
+export interface RawQuestionSchema {
   readonly id: string;
   readonly question: string;
   readonly optionA: string;
   readonly optionB: string;
-  readonly reviewStatus?: string;
-  readonly primaryCollection?: string;
-  readonly primaryAgeBand?: string;
-  readonly ageBands?: readonly string[];
-  readonly relationships?: readonly string[];
-  readonly scenarios?: readonly string[];
-  readonly moods?: readonly string[];
-  readonly difficulty?: string;
-  readonly topics?: readonly string[];
-  readonly safety?: {
-    readonly kidsSafe?: boolean;
-    readonly classroomSafe?: boolean;
-    readonly familySafe?: boolean;
-  };
-  readonly provenance?: {
-    readonly batch?: string;
-    readonly candidateId?: string;
-  };
+  readonly reviewStatus?: string | undefined;
+  readonly primaryCollection?: string | undefined;
+  readonly primaryAgeBand?: string | undefined;
+  readonly ageBands?: readonly string[] | undefined;
+  readonly relationships?: readonly string[] | undefined;
+  readonly scenarios?: readonly string[] | undefined;
+  readonly moods?: readonly string[] | undefined;
+  readonly difficulty?: string | undefined;
+  readonly topics?: readonly string[] | undefined;
+  readonly safety?:
+    | {
+        readonly kidsSafe?: boolean | undefined;
+        readonly classroomSafe?: boolean | undefined;
+        readonly familySafe?: boolean | undefined;
+      }
+    | undefined;
+  readonly provenance?:
+    | {
+        readonly batch?: string | undefined;
+        readonly candidateId?: string | undefined;
+      }
+    | undefined;
+}
+
+export interface QuestionQueryOptions {
+  readonly includeUnreviewed?: boolean | undefined;
+  readonly questions?: readonly Question[] | undefined;
+}
+
+function mapSafetyFlagToSuitability(flag: boolean | undefined): SuitabilityRating {
+  if (flag === true) return "suitable";
+  if (flag === false) return "unsuitable";
+  return "unreviewed";
 }
 
 /**
  * 确定性数据适配器：
  * 将 content/question-bank/questions.json 中的正式题目映射为强类型的 Question 运行时实体。
  * 不改题干、不改选项、保留永久稳定 ID；审核状态必须由 raw 数据显式提供。
+ *
+ * 契约说明：
+ * - raw moods 中的 "imaginative"、"light" 等非运行时 Tone 联合值保留在 moods 与 tags，不猜测映射；
+ * - raw scenarios 中的 "general" 等非运行时 Occasion 联合值保留在 scenarios 与 tags，不猜测映射。
  */
-function adaptRawQuestion(raw: RawQuestionSchema): Question {
+export function adaptRawQuestion(raw: RawQuestionSchema): Question {
   if (!raw.id || !raw.id.startsWith("wyr-")) {
     throw new Error(`Invalid formal question ID: ${raw.id}`);
   }
@@ -121,16 +143,16 @@ function adaptRawQuestion(raw: RawQuestionSchema): Question {
     question: raw.question,
     optionA: raw.optionA,
     optionB: raw.optionB,
-    ageGroups,
-    relationships,
-    occasions,
+    ageGroups: [...new Set(ageGroups)],
+    relationships: [...new Set(relationships)],
+    occasions: [...new Set(occasions)],
     tones: [...new Set(tones)],
     difficulty,
     topics,
     suitability: {
-      kids: raw.safety?.kidsSafe ? "suitable" : "unsuitable",
-      family: raw.safety?.familySafe ? "suitable" : "unsuitable",
-      classroom: raw.safety?.classroomSafe ? "suitable" : "unsuitable",
+      kids: mapSafetyFlagToSuitability(raw.safety?.kidsSafe),
+      family: mapSafetyFlagToSuitability(raw.safety?.familySafe),
+      classroom: mapSafetyFlagToSuitability(raw.safety?.classroomSafe),
       workplace: "unreviewed",
     },
     reviewStatus,
@@ -160,8 +182,13 @@ const LOADED_QUESTIONS: readonly Question[] = /*#__PURE__*/ Object.freeze(
   /*#__PURE__*/ (rawQuestionsJson as unknown as readonly RawQuestionSchema[]).map(adaptRawQuestion),
 );
 
+function selectQueryableQuestions(options?: QuestionQueryOptions): readonly Question[] {
+  const source = options?.questions ?? LOADED_QUESTIONS;
+  return options?.includeUnreviewed ? source : source.filter((q) => q.reviewStatus === "approved");
+}
+
 /**
- * 查询接口函数
+ * 查询接口函数（默认仅返回 reviewStatus === "approved" 题目，内部编辑/审核场景可显式传入 includeUnreviewed: true）
  */
 export function getAllQuestions(): readonly Question[] {
   return LOADED_QUESTIONS;
@@ -171,28 +198,46 @@ export function getQuestionById(id: string): Question | undefined {
   return LOADED_QUESTIONS.find((q) => q.id === id);
 }
 
-export function getQuestionsByPrimaryCollection(collection: string): readonly Question[] {
-  return LOADED_QUESTIONS.filter((q) => q.primaryCollection === collection);
+export function getQuestionsByPrimaryCollection(
+  collection: string,
+  options?: QuestionQueryOptions,
+): readonly Question[] {
+  return selectQueryableQuestions(options).filter((q) => q.primaryCollection === collection);
 }
 
-export function getQuestionsByAgeBand(ageBand: string): readonly Question[] {
-  return LOADED_QUESTIONS.filter((q) => q.ageBands?.includes(ageBand));
+export function getQuestionsByAgeBand(
+  ageBand: string,
+  options?: QuestionQueryOptions,
+): readonly Question[] {
+  return selectQueryableQuestions(options).filter((q) => q.ageBands?.includes(ageBand));
 }
 
-export function getQuestionsByRelationship(relationship: Relationship): readonly Question[] {
-  return LOADED_QUESTIONS.filter((q) => q.relationships.includes(relationship));
+export function getQuestionsByRelationship(
+  relationship: Relationship,
+  options?: QuestionQueryOptions,
+): readonly Question[] {
+  return selectQueryableQuestions(options).filter((q) => q.relationships.includes(relationship));
 }
 
-export function getQuestionsByScenario(scenario: string): readonly Question[] {
-  return LOADED_QUESTIONS.filter((q) => q.scenarios?.includes(scenario));
+export function getQuestionsByScenario(
+  scenario: string,
+  options?: QuestionQueryOptions,
+): readonly Question[] {
+  return selectQueryableQuestions(options).filter((q) => q.scenarios?.includes(scenario));
 }
 
-export function getQuestionsByMood(mood: string): readonly Question[] {
-  return LOADED_QUESTIONS.filter((q) => q.moods?.includes(mood));
+export function getQuestionsByMood(
+  mood: string,
+  options?: QuestionQueryOptions,
+): readonly Question[] {
+  return selectQueryableQuestions(options).filter((q) => q.moods?.includes(mood));
 }
 
-export function getQuestionsByDifficulty(difficulty: Difficulty): readonly Question[] {
-  return LOADED_QUESTIONS.filter((q) => q.difficulty === difficulty);
+export function getQuestionsByDifficulty(
+  difficulty: Difficulty,
+  options?: QuestionQueryOptions,
+): readonly Question[] {
+  return selectQueryableQuestions(options).filter((q) => q.difficulty === difficulty);
 }
 
 /**
@@ -214,17 +259,8 @@ export function getPlayableQuestionsByCollection(
   return questions.filter((q) => {
     if (q.reviewStatus !== "approved") return false;
     switch (collectionKey) {
-      case "kids": {
-        // 核心规则：kidsSafe !== Kids audience fit
-        // 准入条件：必须明确属于儿童年龄段 (4-6 / 7-9 / 10-12) 或正式主分类 primaryCollection === "kids"
-        // 排除门槛：safety.kidsSafe 绝对不能为 false
-        const hasChildAge =
-          (q.ageBands ?? []).some((a) => ["4-6", "7-9", "10-12"].includes(a)) ||
-          q.ageGroups.some((a) => ["4-6", "7-9", "10-12"].includes(a)) ||
-          q.primaryCollection === "kids";
-        const isSafe = q.safety ? q.safety.kidsSafe !== false : q.suitability.kids !== "unsuitable";
-        return hasChildAge && isSafe;
-      }
+      case "kids":
+        return isKidsCollectionQuestion(q);
       case "funny":
         return q.tones.includes("funny") || (q.moods?.includes("funny") ?? false);
       case "hard":
@@ -250,13 +286,80 @@ export function getQuestionsByCollection(
 }
 
 /**
- * 首页可玩题目精选
+ * 首页可玩题目精选（确定性跨合集交错精选）
+ * 保留第 1 题为带高清视觉插画的已审核题，紧接着按轮询交错从不同集合/人群抽取不重复的已审核题目。
  */
 export function getHomepageQuestions(
   count = 50,
   questions: readonly Question[] = LOADED_QUESTIONS,
 ): readonly Question[] {
-  return getPlayableQuestions(questions).slice(0, count);
+  const approved = getPlayableQuestions(questions);
+  if (count <= 0 || approved.length === 0) return [];
+  const limit = Math.min(count, approved.length);
+
+  const selected: Question[] = [];
+  const seen = new Set<string>();
+  const add = (question: Question | undefined): boolean => {
+    if (!question || seen.has(question.id) || selected.length >= limit) return false;
+    seen.add(question.id);
+    selected.push(question);
+    return true;
+  };
+
+  // 第 1 题优先选择带高清视觉插画的已审核题目，保证首屏视觉与既有测试稳定
+  const firstVisual = approved.find((q) => hasQuestionVisual(q.id));
+  add(firstVisual ?? approved[0]);
+
+  const bucketDefinitions: readonly ((q: Question) => boolean)[] = [
+    (q) =>
+      !isKidsCollectionQuestion(q) &&
+      (q.tones.includes("funny") || (q.moods?.includes("funny") ?? false)),
+    (q) => q.primaryCollection === "friends",
+    (q) => q.primaryCollection === "couples",
+    (q) => !isKidsCollectionQuestion(q) && q.difficulty === "hard",
+    (q) => q.primaryCollection === "teens",
+    (q) => q.primaryCollection === "adults",
+    (q) => q.primaryCollection === "party",
+    (q) => q.primaryCollection === "road-trip",
+    (q) => q.primaryCollection === "kids",
+    (q) => q.primaryCollection === "coworkers",
+    (q) => q.primaryCollection === "family",
+    (q) => q.primaryCollection === "dinner",
+    (q) => q.primaryCollection === "date-night",
+    (q) => q.primaryCollection === "icebreakers",
+    (q) => q.primaryCollection === "classroom",
+    (q) => q.primaryCollection === "sleepover",
+    (q) => q.primaryCollection === "birthday-party",
+  ];
+
+  const buckets = bucketDefinitions.map((predicate) => approved.filter(predicate));
+  const cursors = buckets.map(() => 0);
+
+  let progressed = true;
+  while (selected.length < limit && progressed) {
+    progressed = false;
+    for (let i = 0; i < buckets.length && selected.length < limit; i++) {
+      const bucket = buckets[i]!;
+      let cursor = cursors[i]!;
+      while (cursor < bucket.length && seen.has(bucket[cursor]!.id)) {
+        cursor++;
+      }
+      if (cursor < bucket.length) {
+        add(bucket[cursor]);
+        cursor++;
+        progressed = true;
+      }
+      cursors[i] = cursor;
+    }
+  }
+
+  // 若仍有剩余配额（例如测试夹具未带 primaryCollection），按原序补齐
+  for (const q of approved) {
+    if (selected.length >= limit) break;
+    add(q);
+  }
+
+  return selected;
 }
 
 /**

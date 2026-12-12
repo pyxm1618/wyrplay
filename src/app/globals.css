@@ -28,7 +28,7 @@
 
   --accent: #e27d32;
   --accent-hover: #f0893f;
-  --accent-foreground: #ffffff;
+  --accent-foreground: #0a0b0d;
   --inverse: #f2f3f5;
   --inverse-foreground: #0a0b0d;
   --ring: #e27d32;
@@ -44,8 +44,8 @@
   --polarity-b-glow: rgba(25, 164, 184, 0.35);
   --polarity-b-border: rgba(25, 164, 184, 0.3);
 
-  --font-serif: "Newsreader", "Charter", "Bitstream Charter", "Sitka Text", Cambria, Georgia, serif;
-  --font-display: "Cinzel", var(--font-serif);
+  --font-serif: "Charter", "Bitstream Charter", "Sitka Text", Cambria, Georgia, serif;
+  --font-display: var(--font-serif);
 }
 
 [data-theme="light"] {
@@ -96,8 +96,7 @@
   --color-polarity-b: var(--polarity-b);
 
   --font-sans:
-    "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial,
-    sans-serif;
+    -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-serif: var(--font-serif);
 
   --text-display: 3.5rem;
@@ -123,6 +122,9 @@
     min-height: 100vh;
     overflow-x: hidden;
     position: relative;
+  }
+
+  html[data-theme-ready="true"] body {
     transition:
       background-color 0.3s ease,
       color 0.3s ease;
@@ -131,6 +133,16 @@
   :focus-visible {
     outline: 2px solid var(--color-ring);
     outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+
+    html[data-theme-ready="true"] body {
+      transition: none;
+    }
   }
 }
 

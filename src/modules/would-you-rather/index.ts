@@ -25,6 +25,7 @@ export { LeaderboardPage } from "./ui/leaderboard/leaderboard-page";
 
 export { PlayPage } from "./ui/play/play-page";
 export { PrintPage } from "./ui/play/print-page";
+export { questionPoolUrl } from "./domain/question-pool";
 
 export { savedQuestionCommand } from "./domain/saved-questions";
 export { useSavedQuestions } from "./ui/use-saved-questions";

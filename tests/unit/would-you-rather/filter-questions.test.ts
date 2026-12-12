@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { filterQuestions } from "@/modules/would-you-rather/domain/filter-questions";
-import { QUESTIONS_DATABASE } from "@/modules/would-you-rather/data/questions";
+import {
+  filterQuestions,
+  isKidsCollectionQuestion,
+} from "@/modules/would-you-rather/domain/filter-questions";
+import {
+  getPlayableQuestionsByCollection,
+  QUESTIONS_DATABASE,
+} from "@/modules/would-you-rather/data/questions";
 import { TEST_FIXTURE_QUESTIONS } from "../../../tests/fixtures/test-questions";
 
 describe("Would You Rather Question Filtering & Search", () => {
@@ -76,5 +82,62 @@ describe("Would You Rather Question Filtering & Search", () => {
       expect(q.suitability.kids).toBe("suitable");
       expect(q.ageGroups.some((a) => ["4-6", "7-9", "10-12"].includes(a))).toBe(true);
     }
+  });
+
+  it("P0-4: fails closed for Kids collection when safety or suitability is missing or unreviewed", () => {
+    const baseKidsQuestion = {
+      ...TEST_FIXTURE_QUESTIONS[0]!,
+      id: "kids-boundary-base",
+      primaryCollection: "kids",
+      ageBands: ["7-9"],
+      reviewStatus: "approved" as const,
+    };
+
+    const withUndefinedKidsSafe = {
+      ...baseKidsQuestion,
+      id: "kids-undefined-safe",
+      safety: { kidsSafe: undefined },
+    };
+    const withEmptySafety = {
+      ...baseKidsQuestion,
+      id: "kids-empty-safety",
+      safety: {},
+    };
+    const withFalseKidsSafe = {
+      ...baseKidsQuestion,
+      id: "kids-false-safe",
+      safety: { kidsSafe: false },
+    };
+    const withUnreviewedSuitability = {
+      ...baseKidsQuestion,
+      id: "kids-unreviewed-suitability",
+      safety: undefined,
+      suitability: { ...baseKidsQuestion.suitability, kids: "unreviewed" as const },
+    };
+    const withExplicitTrueSafety = {
+      ...baseKidsQuestion,
+      id: "kids-explicit-true",
+      safety: { kidsSafe: true },
+    };
+
+    expect(isKidsCollectionQuestion(withUndefinedKidsSafe)).toBe(false);
+    expect(isKidsCollectionQuestion(withEmptySafety)).toBe(false);
+    expect(isKidsCollectionQuestion(withFalseKidsSafe)).toBe(false);
+    expect(isKidsCollectionQuestion(withUnreviewedSuitability)).toBe(false);
+    expect(isKidsCollectionQuestion(withExplicitTrueSafety)).toBe(true);
+
+    const pool = [
+      withUndefinedKidsSafe,
+      withEmptySafety,
+      withFalseKidsSafe,
+      withUnreviewedSuitability,
+      withExplicitTrueSafety,
+    ];
+    expect(getPlayableQuestionsByCollection("kids", pool).map((q) => q.id)).toEqual([
+      "kids-explicit-true",
+    ]);
+    expect(
+      filterQuestions(pool, { collection: "kids", onlyApproved: true }).map((q) => q.id),
+    ).toEqual(["kids-explicit-true"]);
   });
 });

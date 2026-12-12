@@ -10,7 +10,7 @@ export const metadata = {
 
 export default function GlobalNotFoundPage() {
   return (
-    <html lang={siteConfig.defaultLocale}>
+    <html lang={siteConfig.defaultLocale} data-theme="light">
       <body style={{ margin: 0, background: "#fff8ee" }}>
         <SiteShell>
           <NotFoundPage />

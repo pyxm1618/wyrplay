@@ -70,6 +70,60 @@ describe("real leaderboard boundaries", () => {
       getLeaderboardSnapshot({ db: { execute } as never, questions: approved }),
     ).rejects.toThrow("database unavailable");
   });
+  it("returns period voter totals when present and rejects inconsistent period voter counts", async () => {
+    const q1 = approved[0]!;
+    const execute = vi.fn().mockResolvedValue([
+      {
+        is_summary: 1,
+        question_id: null,
+        total: 5,
+        month: 3,
+        week: 2,
+        voters: 4,
+        month_voters: 2,
+        week_voters: 1,
+      },
+      {
+        is_summary: 0,
+        question_id: q1.id,
+        total: 5,
+        month: 3,
+        week: 2,
+        voters: 4,
+        month_voters: 2,
+        week_voters: 1,
+      },
+    ]);
+    const snapshot = await getLeaderboardSnapshot({ db: { execute } as never, questions: [q1] });
+    expect(snapshot.totalVotes).toBe(5);
+    expect(snapshot.anonymousVoters).toBe(4);
+    expect(snapshot.monthVoters).toBe(2);
+    expect(snapshot.weekVoters).toBe(1);
+
+    execute.mockResolvedValue([
+      {
+        is_summary: 1,
+        question_id: null,
+        total: 5,
+        month: 1,
+        week: 1,
+        voters: 4,
+        month_voters: 2,
+        week_voters: 1,
+      },
+      {
+        is_summary: 0,
+        question_id: q1.id,
+        total: 5,
+        month: 1,
+        week: 1,
+        voters: 4,
+      },
+    ]);
+    await expect(
+      getLeaderboardSnapshot({ db: { execute } as never, questions: [q1] }),
+    ).rejects.toThrow("period voters");
+  });
   it("rejects incomplete or inconsistent aggregate responses", async () => {
     const execute = vi.fn().mockResolvedValue([]);
     await expect(

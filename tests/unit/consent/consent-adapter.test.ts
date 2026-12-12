@@ -300,7 +300,7 @@ describe("consent adapter with Google Privacy & messaging API", () => {
       callbackQueue: queue,
     };
 
-    showPrivacySettings();
+    expect(showPrivacySettings()).toBe("opened");
     expect(queue).toHaveLength(1);
     expect(queue[0]).toBe(showRevocationMessage);
   });
@@ -318,7 +318,103 @@ describe("consent adapter with Google Privacy & messaging API", () => {
       assign,
     };
 
-    showPrivacySettings();
+    expect(showPrivacySettings()).toBe("navigated");
     expect(assign).toHaveBeenCalledWith("http://localhost:3000/?open-privacy-settings=1");
+  });
+
+  it("avoids reloading root when googlefc revocation UI is unavailable on / and stays fail-closed", () => {
+    const assign = vi.fn();
+    const onUnavailable = vi.fn();
+    (
+      globalThis.window as unknown as {
+        location: { origin: string; href: string; assign: (url: string) => void };
+        googlefc?: unknown;
+      }
+    ).location = {
+      origin: "http://localhost:3000",
+      href: "http://localhost:3000/",
+      assign,
+    };
+
+    expect(showPrivacySettings({ onUnavailable })).toBe("unavailable");
+    expect(assign).not.toHaveBeenCalled();
+    expect(onUnavailable).toHaveBeenCalledTimes(1);
+    expect(getConsentSnapshot()).toEqual({
+      essential: "granted",
+      analytics: "denied",
+      advertising: "denied",
+    });
+  });
+
+  it("reverts to strict fail-closed and notifies subscribers when authoritative reread becomes invalid, missing, or throws after grant", () => {
+    let mode: "granted" | "undefined" | "null" | "array" | "primitive" | "throw" = "granted";
+    let triggerTcfChange: (() => void) | undefined;
+    window.googlefc = {
+      callbackQueue: [],
+      getGoogleConsentModeValues: () => {
+        if (mode === "undefined") return undefined as unknown as Record<string, unknown>;
+        if (mode === "null") return null as unknown as Record<string, unknown>;
+        if (mode === "array") return [] as unknown as Record<string, unknown>;
+        if (mode === "primitive") return "granted" as unknown as Record<string, unknown>;
+        if (mode === "throw") throw new Error("CMP runtime failed");
+        return {
+          analyticsStoragePurposeConsentStatus: ConsentModePurposeStatusEnum.GRANTED,
+          adStoragePurposeConsentStatus: ConsentModePurposeStatusEnum.GRANTED,
+          adUserDataPurposeConsentStatus: ConsentModePurposeStatusEnum.GRANTED,
+          adPersonalizationPurposeConsentStatus: ConsentModePurposeStatusEnum.GRANTED,
+        };
+      },
+    };
+    window.__tcfapi = (_command, _version, callback) => {
+      triggerTcfChange = () => callback({ eventStatus: "useractioncomplete" }, true);
+    };
+
+    initConsentAdapter();
+    const queue = window.googlefc.callbackQueue as Array<{ CONSENT_MODE_DATA_READY?: () => void }>;
+    queue[0]?.CONSENT_MODE_DATA_READY?.();
+    expect(isConsentResolved()).toBe(true);
+    expect(getConsentSnapshot()).toEqual({
+      essential: "granted",
+      analytics: "granted",
+      advertising: "granted",
+    });
+
+    const listener = vi.fn();
+    subscribeConsent(listener);
+
+    for (const invalidMode of ["undefined", "null", "array", "primitive", "throw"] as const) {
+      // Restore grant first
+      mode = "granted";
+      triggerTcfChange?.();
+      expect(getConsentSnapshot().analytics).toBe("granted");
+      expect(getConsentSnapshot().advertising).toBe("granted");
+      const callsBefore = listener.mock.calls.length;
+
+      // Corrupt authoritative reread -> must fail closed and notify subscribers
+      mode = invalidMode;
+      triggerTcfChange?.();
+      expect(isConsentResolved()).toBe(true);
+      expect(getConsentSnapshot()).toEqual({
+        essential: "granted",
+        analytics: "denied",
+        advertising: "denied",
+      });
+      expect(listener.mock.calls.length).toBe(callsBefore + 1);
+    }
+
+    // Restore grant, then clear getGoogleConsentModeValues method -> setter triggers fail-closed
+    mode = "granted";
+    triggerTcfChange?.();
+    expect(getConsentSnapshot().analytics).toBe("granted");
+    const callsBeforeMethodClear = listener.mock.calls.length;
+    delete window.googlefc.getGoogleConsentModeValues;
+    triggerTcfChange?.();
+    expect(isConsentResolved()).toBe(true);
+    expect(getConsentSnapshot()).toEqual({
+      essential: "granted",
+      analytics: "denied",
+      advertising: "denied",
+    });
+    expect(listener.mock.calls.length).toBe(callsBeforeMethodClear + 1);
   });
 });

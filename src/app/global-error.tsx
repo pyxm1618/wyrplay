@@ -23,8 +23,10 @@ function StatusIcon({ kind }: { kind: "home" | "retry" }) {
 
 export default function GlobalError() {
   return (
-    <html lang="en">
+    <html lang="en" data-theme="light">
       <head>
+        <meta charSet="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
         <title>Something went wrong | WYRPlay</title>
       </head>
       <body style={{ margin: 0, background: "#fff8ee" }}>

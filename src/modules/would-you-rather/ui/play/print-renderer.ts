@@ -20,6 +20,8 @@ export const PRINT_QR_CONFIG = {
   },
 } as const;
 
+const DEFAULT_PRINT_SITE_URL = "https://www.wyrplay.com";
+
 export function getCardPlayUrl(question: { id: string }, origin?: string): string {
   const path = questionPoolUrl("/play", [question as Question]);
   return origin ? new URL(path, origin).href : path;
@@ -44,6 +46,33 @@ export function calculateQrModuleSizeMm(
   const physicalSizeMm = (sizePt * 25.4) / 72;
   const totalModules = matrixModules + margin * 2;
   return physicalSizeMm / totalModules;
+}
+
+const qrSyncSvgCache = new Map<string, string>();
+/**
+ * Synchronous SVG QR fallback for browser-menu printing (`beforeprint`) when
+ * async PNG QR generation has not yet populated `printQrData`. Keeps initial
+ * page load zero-cost while ensuring native menu prints still carry scannable QRs.
+ */
+export function getSyncQrSvgDataUrl(url: string, margin: number = PRINT_QR_CONFIG.margin): string {
+  const key = `${margin}:${url}`;
+  const cached = qrSyncSvgCache.get(key);
+  if (cached) return cached;
+  const qr = QRCode.create(url, { errorCorrectionLevel: PRINT_QR_CONFIG.errorCorrectionLevel });
+  const size = qr.modules.size;
+  const total = size + margin * 2;
+  let path = "";
+  for (let row = 0; row < size; row += 1) {
+    for (let col = 0; col < size; col += 1) {
+      if (qr.modules.get(row, col)) {
+        path += `M${col + margin},${row + margin}h1v1h-1z`;
+      }
+    }
+  }
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${total} ${total}" shape-rendering="crispEdges"><rect width="${total}" height="${total}" fill="#fff"/><path fill="#000" d="${path}"/></svg>`;
+  const dataUrl = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+  qrSyncSvgCache.set(key, dataUrl);
+  return dataUrl;
 }
 
 const qrDataUrlCache = new Map<string, string>();
@@ -473,7 +502,7 @@ export async function createVectorPdf(
 
   const embeddedQrMap = new Map<string, Awaited<ReturnType<typeof doc.embedPng>>>();
   if (options.qrCode) {
-    const origin = options.siteUrl ?? "https://wyrplay.com";
+    const origin = options.siteUrl ?? DEFAULT_PRINT_SITE_URL;
     const urlsToEmbed = new Set<string>();
     if (format === "sheet") {
       layout.pages.forEach((pagePlacements) => {
@@ -526,7 +555,7 @@ export async function createVectorPdf(
       });
 
       if (options.qrCode) {
-        const origin = options.siteUrl ?? "https://wyrplay.com";
+        const origin = options.siteUrl ?? DEFAULT_PRINT_SITE_URL;
         const pageUrl = getSheetPagePlayUrl(placements, origin);
         const embeddedQr = embeddedQrMap.get(pageUrl);
         if (embeddedQr) {
@@ -565,12 +594,35 @@ export async function createVectorPdf(
             borderWidth: 0.8,
             borderDashArray: [4, 3],
           });
-          page.drawText("✂", {
-            x: p.x - 4,
-            y: height - p.y,
-            size: 10,
-            font: playBodyFont,
-            color: rgb(104 / 255, 84 / 255, 75 / 255),
+          // 纯矢量小剪刀图标（不依赖字形，避免 roboto 缺少 U+2702 导致豆腐块）
+          const scissorColor = rgb(104 / 255, 84 / 255, 75 / 255);
+          const sx = p.x - 4;
+          const sy = height - p.y + 1;
+          page.drawCircle({
+            x: sx + 2,
+            y: sy + 1.8,
+            size: 1.7,
+            borderColor: scissorColor,
+            borderWidth: 0.85,
+          });
+          page.drawCircle({
+            x: sx + 2,
+            y: sy + 6.4,
+            size: 1.7,
+            borderColor: scissorColor,
+            borderWidth: 0.85,
+          });
+          page.drawLine({
+            start: { x: sx + 3.4, y: sy + 2.5 },
+            end: { x: sx + 10.5, y: sy + 6.6 },
+            color: scissorColor,
+            thickness: 0.85,
+          });
+          page.drawLine({
+            start: { x: sx + 3.4, y: sy + 5.7 },
+            end: { x: sx + 10.5, y: sy + 1.6 },
+            color: scissorColor,
+            thickness: 0.85,
           });
         }
 
@@ -605,7 +657,7 @@ export async function createVectorPdf(
         }
 
         if (options.qrCode) {
-          const origin = options.siteUrl ?? "https://wyrplay.com";
+          const origin = options.siteUrl ?? DEFAULT_PRINT_SITE_URL;
           const cardUrl = getCardPlayUrl(p.question, origin);
           const embeddedQr = embeddedQrMap.get(cardUrl);
           if (embeddedQr) {

@@ -37,7 +37,8 @@ function KidsPresenter({
   onClose,
   onNext,
   onPrev,
-  canNavigate,
+  canPrev,
+  canNext,
 }: {
   questionId?: string | undefined;
   a: string;
@@ -45,7 +46,8 @@ function KidsPresenter({
   onClose: () => void;
   onNext: () => void;
   onPrev: () => void;
-  canNavigate: boolean;
+  canPrev: boolean;
+  canNext: boolean;
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -67,27 +69,27 @@ function KidsPresenter({
       onCancel={onClose}
       aria-labelledby="kids-presenter-title"
       onKeyDown={(event) => {
-        if (event.key === "ArrowRight" && canNavigate) {
+        if (event.key === "ArrowRight" && canNext) {
           event.preventDefault();
           onNext();
         }
-        if (event.key === "ArrowLeft" && canNavigate) {
+        if (event.key === "ArrowLeft" && canPrev) {
           event.preventDefault();
           onPrev();
         }
       }}
     >
-      <button className="kids-pill kids-presenter-close" onClick={onClose}>
+      <button type="button" className="kids-pill kids-presenter-close" onClick={onClose}>
         Close ×
       </button>
       <h2 id="kids-presenter-title">Would you rather…</h2>
       <KidsChoicePanels questionId={questionId} a={a} b={b} />
       <p>Discuss your choice. Close to vote in the arena.</p>
       <div className="kids-presenter-controls">
-        <button className="kids-pill" onClick={onPrev} disabled={!canNavigate}>
+        <button type="button" className="kids-pill" onClick={onPrev} disabled={!canPrev}>
           ← Previous
         </button>
-        <button className="kids-pill kids-dark" onClick={onNext} disabled={!canNavigate}>
+        <button type="button" className="kids-pill kids-dark" onClick={onNext} disabled={!canNext}>
           Next question →
         </button>
       </div>
@@ -165,6 +167,7 @@ export function KidsPage({ questions }: { questions: readonly Question[] }) {
             </p>
             <div className="kids-hero-actions">
               <button
+                type="button"
                 className="kids-pill kids-dark"
                 onClick={() => {
                   if (pool[0]) select(pool[0].id);
@@ -217,17 +220,27 @@ export function KidsPage({ questions }: { questions: readonly Question[] }) {
             hasActiveFilters={Boolean(age)}
           />
           <div className="kids-arena-controls">
-            <button className="kids-pill" onClick={previous} disabled={index <= 0}>
+            <button type="button" className="kids-pill" onClick={previous} disabled={index <= 0}>
               <span className="kids-arrow-left">
                 <FinderIcon name="arrow" />
               </span>
               Previous
             </button>
-            <button className="kids-pill kids-dark" onClick={next} disabled={pool.length === 0}>
+            <button
+              type="button"
+              className="kids-pill kids-dark"
+              onClick={next}
+              disabled={pool.length === 0}
+            >
               Next question
               <FinderIcon name="arrow" />
             </button>
-            <button className="kids-pill" onClick={() => setPresenting(true)} disabled={!a || !b}>
+            <button
+              type="button"
+              className="kids-pill"
+              onClick={() => setPresenting(true)}
+              disabled={!a || !b}
+            >
               <FinderIcon name="screen" />
               Present
             </button>
@@ -254,6 +267,7 @@ export function KidsPage({ questions }: { questions: readonly Question[] }) {
           <div className="kids-age-filters" role="group" aria-label="Filter by age">
             {([undefined, "4-6", "7-9", "10-12"] as const).map((value) => (
               <button
+                type="button"
                 key={value ?? "all"}
                 className={`kids-pill ${age === value ? "kids-dark" : ""}`}
                 aria-pressed={age === value}
@@ -277,7 +291,7 @@ export function KidsPage({ questions }: { questions: readonly Question[] }) {
                 </span>
                 <KidsMotif theme={topicMotif(q)} />
                 <h3>{q.question}</h3>
-                <button className="kids-pill" onClick={() => playQuestion(q.id)}>
+                <button type="button" className="kids-pill" onClick={() => playQuestion(q.id)}>
                   Play this question
                   <FinderIcon name="arrow" />
                 </button>
@@ -289,19 +303,22 @@ export function KidsPage({ questions }: { questions: readonly Question[] }) {
               No reviewed questions match this age. Try another age group.
             </p>
           )}
-          <div className="kids-browse-bottom">
-            <KidsArt name="browse-star" />
-            <button
-              className="kids-pill"
-              aria-expanded={expanded}
-              aria-label={expanded ? "Show fewer questions" : "Browse more kids questions"}
-              onClick={() => setExpanded(!expanded)}
-            >
-              {expanded ? "Show fewer questions" : "Browse more kids questions"}
-              <FinderIcon name="arrow" />
-            </button>
-            <KidsArt name="browse-spark" />
-          </div>
+          {pool.length > 8 && (
+            <div className="kids-browse-bottom">
+              <KidsArt name="browse-star" />
+              <button
+                type="button"
+                className="kids-pill"
+                aria-expanded={expanded}
+                aria-label={expanded ? "Show fewer questions" : "Browse more kids questions"}
+                onClick={() => setExpanded(!expanded)}
+              >
+                {expanded ? "Show fewer questions" : "Browse more kids questions"}
+                <FinderIcon name="arrow" />
+              </button>
+              <KidsArt name="browse-spark" />
+            </div>
+          )}
         </section>
         <section className="kids-uses" aria-labelledby="kids-uses-title">
           <KidsArt name="uses-cloud" className="kids-uses-cloud" />
@@ -398,7 +415,7 @@ export function KidsPage({ questions }: { questions: readonly Question[] }) {
           <KidsArt name="closing-right" className="kids-closing-right" />
           <h2 id="kids-closing-title">Start Playing Kids Questions</h2>
           <p>Pick a question and start the conversation.</p>
-          <button className="kids-pill" onClick={jumpToArena}>
+          <button type="button" className="kids-pill" onClick={jumpToArena}>
             Jump to kids arena
             <FinderIcon name="arrow" />
           </button>
@@ -413,7 +430,8 @@ export function KidsPage({ questions }: { questions: readonly Question[] }) {
           onClose={() => setPresenting(false)}
           onNext={next}
           onPrev={previous}
-          canNavigate={pool.length > 0}
+          canPrev={index > 0}
+          canNext={pool.length > 1}
         />
       )}
     </div>

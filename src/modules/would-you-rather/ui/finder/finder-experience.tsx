@@ -30,7 +30,7 @@ const popularSearches = [
   ["travel", "travel"],
 ] as const;
 
-const VALID_AGES = new Set(["kids", "teens", "adults", "7-9", "10-12"]);
+const VALID_AGES = new Set(["kids", "teens", "adults", "4-6", "7-9", "10-12"]);
 const VALID_RELATIONSHIPS = new Set(["friends", "couples", "family", "coworkers"]);
 const VALID_OCCASIONS = new Set([
   "classroom",
@@ -232,12 +232,10 @@ export function FinderExperience({
         finderSessionKey,
         JSON.stringify({ query, keyword, draft, criteria, pageNumber, selected }),
       );
-      router.push(questionPoolUrl(print ? "/print" : "/play", pool, present));
     } catch {
-      setNotice(
-        "This browser could not preserve your question set. Check storage permissions and try again.",
-      );
+      // Storage may be unavailable in restricted browsing modes; proceed with navigation.
     }
+    router.push(questionPoolUrl(print ? "/print" : "/play", pool, present));
   }
 
   function popularSearch(value: (typeof popularSearches)[number][1]) {
@@ -289,8 +287,16 @@ export function FinderExperience({
 
   function changePage(page: number) {
     setPageNumber(page);
-    syncUrl(keyword, criteria, page);
-    document.getElementById("questions")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    if (!reviewSelectedOnly) {
+      syncUrl(keyword, criteria, page);
+    }
+    const prefersReducedMotion =
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    document.getElementById("questions")?.scrollIntoView({
+      behavior: prefersReducedMotion ? "auto" : "smooth",
+      block: "start",
+    });
   }
 
   return (
@@ -325,7 +331,7 @@ export function FinderExperience({
         <div className="popular-searches">
           <strong>🔥 Popular searches:</strong>
           {popularSearches.map(([label, value]) => (
-            <button key={label} onClick={() => popularSearch(value)}>
+            <button type="button" key={label} onClick={() => popularSearch(value)}>
               {label}
             </button>
           ))}
@@ -380,7 +386,7 @@ export function FinderExperience({
                   Browse list
                 </a>
               )}
-              <button onClick={() => openPlayer()} disabled={!pool.length}>
+              <button type="button" onClick={() => openPlayer()} disabled={!pool.length}>
                 <FinderIcon name="play" size={15} />
                 Play one-by-one
               </button>
@@ -400,6 +406,8 @@ export function FinderExperience({
                 onSave={() => toggleSaved(question.id)}
                 stats={voteStats.stats?.[question.id]}
                 statsError={voteStats.error}
+                statsLoading={voteStats.loading}
+                statsRetrying={voteStats.retrying}
                 onRetryStats={voteStats.retry}
               />
             ))}
@@ -411,20 +419,27 @@ export function FinderExperience({
                     ? "You haven't selected any questions yet."
                     : "Try another keyword or clear your filters."}
                 </p>
-                <button onClick={clear}>Clear search & filters</button>
+                <button type="button" onClick={clear}>
+                  Clear search & filters
+                </button>
               </div>
             )}
           </div>
         </section>
       </div>
       <nav className="pagination" aria-label="Question pages">
-        <button disabled={currentPage.page <= 1} onClick={() => changePage(currentPage.page - 1)}>
+        <button
+          type="button"
+          disabled={currentPage.page <= 1}
+          onClick={() => changePage(currentPage.page - 1)}
+        >
           ← Previous
         </button>
         {visiblePages.map((p, i) => (
           <span className="pagination-entry" key={p}>
             {i > 0 && p > (visiblePages[i - 1] ?? 0) + 1 && <span aria-hidden="true">…</span>}
             <button
+              type="button"
               className={currentPage.page === p ? "current" : ""}
               aria-current={currentPage.page === p ? "page" : undefined}
               aria-label={`Page ${p}`}
@@ -435,6 +450,7 @@ export function FinderExperience({
           </span>
         ))}
         <button
+          type="button"
           disabled={currentPage.page >= currentPage.totalPages}
           onClick={() => changePage(currentPage.page + 1)}
         >
@@ -474,14 +490,19 @@ export function FinderExperience({
               </button>
             </>
           )}
-          <button className="black" onClick={() => openPlayer()} disabled={!pool.length}>
+          <button
+            type="button"
+            className="black"
+            onClick={() => openPlayer()}
+            disabled={!pool.length}
+          >
             Play these questions <FinderIcon name="play" size={15} />
           </button>
-          <button onClick={() => openPlayer(true)} disabled={!pool.length}>
+          <button type="button" onClick={() => openPlayer(true)} disabled={!pool.length}>
             <FinderIcon name="screen" />
             Present
           </button>
-          <button onClick={() => openPlayer(false, true)} disabled={!pool.length}>
+          <button type="button" onClick={() => openPlayer(false, true)} disabled={!pool.length}>
             <FinderIcon name="print" />
             Print / Customize
           </button>
@@ -515,7 +536,7 @@ export function FinderExperience({
       {notice && (
         <div className="notice" role="status">
           <p>{notice}</p>
-          <button aria-label="Dismiss message" onClick={() => setNotice("")}>
+          <button type="button" aria-label="Dismiss message" onClick={() => setNotice("")}>
             ×
           </button>
         </div>

@@ -8,6 +8,21 @@ export type LinkGraphReport = {
   readonly orphans: readonly string[];
 };
 
+const ALLOWED_NON_INDEXABLE_ROUTES = new Set([
+  "/privacy",
+  "/terms",
+  "/contact",
+  "/refund-policy",
+  "/acceptable-use",
+  "/account-deletion",
+  "/sign-in",
+  "/sign-up",
+  "/play",
+  "/print",
+  "/find-questions",
+  "/leaderboards",
+]);
+
 function normalizeRoute(route: string): string {
   if (route === "/") return "/";
   return route.replace(/\/+$/, "") || "/";
@@ -31,16 +46,7 @@ export function validateLinkGraph(
     ) {
       continue;
     }
-    if (
-      !routes.has(target) &&
-      target !== "/privacy" &&
-      target !== "/terms" &&
-      target !== "/contact" &&
-      target !== "/refund-policy" &&
-      target !== "/acceptable-use" &&
-      target !== "/account-deletion" &&
-      target !== "/sign-in"
-    ) {
+    if (!routes.has(target) && !ALLOWED_NON_INDEXABLE_ROUTES.has(target)) {
       broken.add(target);
       continue;
     }

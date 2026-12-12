@@ -6,9 +6,12 @@ import { getCommerceRuntime } from "@/platform/commerce/commerce-runtime";
 import { getAccountContext } from "@/platform/auth/account-context";
 import { env } from "@/platform/config/env";
 import { featuresConfig } from "@/config/features.config";
+import { readBoundedJson } from "@/platform/security/bounded-request-body";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+
+const MAX_CHECKOUT_BODY_BYTES = 32 * 1024;
 
 const bodySchema = z.object({ productKey: z.string().trim().min(1).max(120) });
 
@@ -32,7 +35,9 @@ export async function POST(request: Request): Promise<Response> {
   const account = await getAccountContext(request.headers);
   if (!account) return Response.json({ error: "authentication_required" }, { status: 401 });
   const idempotencyKey = request.headers.get("idempotency-key") ?? "";
-  const parsed = bodySchema.safeParse(await request.json().catch(() => null));
+  const body = await readBoundedJson(request, MAX_CHECKOUT_BODY_BYTES);
+  if (!body.ok) return body.response;
+  const parsed = bodySchema.safeParse(body.value);
   if (!parsed.success) return Response.json({ error: "invalid_request" }, { status: 400 });
 
   try {

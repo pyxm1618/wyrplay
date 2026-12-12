@@ -1,4 +1,5 @@
 .print-page {
+  font-family: PlayBody, Arial, sans-serif;
   min-height: 1024px;
   background: #fffaf0;
 }
@@ -457,17 +458,19 @@
   }
   body:has(.print-page) {
     background: white !important;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
   }
   body:has(.print-page) .print-page {
     background: white !important;
     overflow: visible;
     min-height: 0;
   }
-  body:has(.print-page) header,
+  body:has(.print-page) [data-site-header],
   body:has(.print-page) .print-art,
   body:has(.print-page) .play-art,
   body:has(.print-page) .print-workspace,
-  body:has(.print-page) footer {
+  body:has(.print-page) [data-site-footer] {
     display: none !important;
   }
   .print-document {
@@ -480,6 +483,8 @@
     background: white;
     box-sizing: border-box;
     overflow: hidden;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
   }
   .print-page-sheet:last-child {
     page-break-after: auto;

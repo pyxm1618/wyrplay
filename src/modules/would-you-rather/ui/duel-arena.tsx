@@ -1,16 +1,54 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
+import { isKidsCollectionQuestion } from "../domain/filter-questions";
 import { parseVoteStats } from "../domain/finder";
 import type { Question, VoteStats } from "../types";
 import { Arrow, ChoiceFrame, HomeArt } from "./home-art";
 import { PlayHeading, OptionPanels } from "./play/art";
 import { KidsChoicePanels } from "./kids/art";
-import { QuestionVisual } from "./question-visual";
 import { getQuestionVisual } from "../data/question-visuals";
+import {
+  beginVoteSubmission,
+  INITIAL_VOTE_SUBMISSION_STATE,
+  resolveVoteSubmission,
+  scopeSubmissionToQuestion,
+  type VoteOption,
+  type VoteSubmissionState,
+} from "../domain/vote-submission-machine";
+
+function createTransientSubmissionId(): string {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID();
+  }
+  const bytes = new Uint8Array(16);
+  if (typeof crypto !== "undefined" && typeof crypto.getRandomValues === "function") {
+    crypto.getRandomValues(bytes);
+  } else {
+    for (let i = 0; i < 16; i += 1) bytes[i] = Math.floor(Math.random() * 256);
+  }
+  bytes[6] = (bytes[6]! & 0x0f) | 0x40;
+  bytes[8] = (bytes[8]! & 0x3f) | 0x80;
+  const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20, 32)}`;
+}
+
+function formatRateLimitMessage(response: Response): string {
+  const retryAfterRaw = response.headers.get("Retry-After");
+  const retryAfterSeconds = retryAfterRaw ? Number.parseInt(retryAfterRaw, 10) : Number.NaN;
+  if (Number.isFinite(retryAfterSeconds) && retryAfterSeconds > 0) {
+    return `Too many votes too quickly. Please wait ${retryAfterSeconds} second${retryAfterSeconds === 1 ? "" : "s"} and try again.`;
+  }
+  return "Too many votes too quickly. Please wait a moment and try again.";
+}
+
+function isNetworkFailureMessage(message: string): boolean {
+  return /failed to fetch|networkerror|network request failed|load failed/i.test(message);
+}
 
 export interface DuelArenaProps {
   readonly appearance?: "default" | "illustrated-play" | "illustrated-home" | "illustrated-kids";
+  readonly headingAs?: "h1" | "h2";
   readonly keyboardEnabled?: boolean;
   readonly question: Question | undefined;
   readonly nextQuestionId?: string | undefined;
@@ -26,6 +64,7 @@ export interface DuelArenaProps {
 
 export function DuelArena({
   appearance = "default",
+  headingAs = "h1",
   keyboardEnabled = true,
   question,
   nextQuestionId,
@@ -40,12 +79,22 @@ export function DuelArena({
 }: DuelArenaProps) {
   const [voteStats, setVoteStats] = useState<VoteStats | null>(null);
   const [loadedQuestionId, setLoadedQuestionId] = useState<string | null>(null);
-  const [submittingQuestionId, setSubmittingQuestionId] = useState<string | null>(null);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [errorQuestionId, setErrorQuestionId] = useState<string | null>(null);
+  const [readError, setReadError] = useState<{
+    readonly questionId: string;
+    readonly message: string;
+  } | null>(null);
+  const [submissionState, setSubmissionState] = useState<VoteSubmissionState>(
+    INITIAL_VOTE_SUBMISSION_STATE,
+  );
   const [refreshCount, setRefreshCount] = useState(0);
   const activeRequestIdRef = useRef(0);
+  const submissionStateRef = useRef<VoteSubmissionState>(INITIAL_VOTE_SUBMISSION_STATE);
   const arenaRef = useRef<HTMLElement | null>(null);
+
+  const updateSubmissionState = useCallback((next: VoteSubmissionState) => {
+    submissionStateRef.current = next;
+    setSubmissionState(next);
+  }, []);
 
   // 单张轻量预取下一题优化插画（动态对齐当前已渲染插画的真实尺寸参数，防止不同 DPR/viewport 导致缓存未命中与重复下载）
   useEffect(() => {
@@ -75,9 +124,19 @@ export function DuelArena({
   const voteReadControllerRef = useRef<AbortController | null>(null);
 
   const currentQuestionId = question?.id;
-  const isSubmitting = submittingQuestionId !== null && submittingQuestionId === currentQuestionId;
-  const aggregateOnly = appearance === "illustrated-kids";
+  const activeSubmission = scopeSubmissionToQuestion(submissionState, currentQuestionId);
+  const isSubmitting = activeSubmission.phase === "in_flight";
+  const aggregateOnly =
+    appearance === "illustrated-kids" || Boolean(question && isKidsCollectionQuestion(question));
   const voteEndpoint = aggregateOnly ? "/api/wyr/kids-vote" : "/api/wyr/vote";
+  useEffect(() => {
+    // Switching questions discards any transient in-memory logical submission state.
+    const scoped = scopeSubmissionToQuestion(submissionStateRef.current, currentQuestionId);
+    if (scoped !== submissionStateRef.current) {
+      updateSubmissionState(scoped);
+    }
+  }, [currentQuestionId, updateSubmissionState]);
+
   // 1. 读取当前题目的投票状态 (标准异步 fetch，带 AbortController 与 ignore 清理函数)
   useEffect(() => {
     if (!currentQuestionId) return;
@@ -92,6 +151,9 @@ export function DuelArena({
       signal: controller.signal,
     })
       .then((res) => {
+        if (res.status === 429) {
+          throw new Error(formatRateLimitMessage(res));
+        }
         if (!res.ok) {
           throw new Error(`HTTP ${res.status}: Failed to fetch vote statistics`);
         }
@@ -99,10 +161,29 @@ export function DuelArena({
       })
       .then((data) => {
         if (!ignore && voteRevision === activeRequestIdRef.current) {
-          setVoteStats(parseVoteStats(data));
+          const parsed = parseVoteStats(data);
+          const currentSub = scopeSubmissionToQuestion(
+            submissionStateRef.current,
+            currentQuestionId,
+          );
+          const confirmedOption =
+            currentSub.phase === "recorded_stats_unavailable" ? currentSub.option : null;
+          setVoteStats(
+            confirmedOption && !parsed.hasVoted
+              ? { ...parsed, hasVoted: true, selectedOption: confirmedOption }
+              : parsed,
+          );
           setLoadedQuestionId(currentQuestionId);
-          setSubmittingQuestionId(null);
-          setErrorMessage(null);
+          setReadError(null);
+          // Only settle recorded_stats_unavailable on read recovery; never erase an unresolved
+          // `uncertain` or `in_flight` logical submission from a read-only GET.
+          if (currentSub.phase === "recorded_stats_unavailable") {
+            updateSubmissionState({
+              phase: "committed",
+              questionId: currentQuestionId,
+              option: currentSub.option,
+            });
+          }
         }
       })
       .catch((err: unknown) => {
@@ -111,9 +192,13 @@ export function DuelArena({
           voteRevision === activeRequestIdRef.current &&
           (err as { name?: string })?.name !== "AbortError"
         ) {
-          setSubmittingQuestionId(null);
-          setErrorQuestionId(currentQuestionId);
-          setErrorMessage("Voting is unavailable. You can still browse questions or try again.");
+          const rawMessage = err instanceof Error ? err.message : "";
+          setReadError({
+            questionId: currentQuestionId,
+            message: rawMessage.startsWith("Too many votes")
+              ? rawMessage
+              : "Voting is unavailable. You can still browse questions or try again.",
+          });
         }
       });
 
@@ -121,50 +206,143 @@ export function DuelArena({
       ignore = true;
       controller.abort();
     };
-  }, [currentQuestionId, refreshCount, voteEndpoint]);
+  }, [currentQuestionId, refreshCount, voteEndpoint, updateSubmissionState]);
 
-  // 2. 提交投票或改选 (鼠标与键盘走完全一致的逻辑)
+  // 2. 提交投票或改选 (由单一逻辑状态机驱动，严格区分单次请求结果与逻辑提交最终结果)
   const handleVote = useCallback(
-    async (option: "A" | "B") => {
-      const aggregateVoteAlreadySubmitted =
-        aggregateOnly && loadedQuestionId === currentQuestionId && Boolean(voteStats?.hasVoted);
-      if (!currentQuestionId || isSubmitting || aggregateVoteAlreadySubmitted) return;
+    async (option: VoteOption) => {
+      if (!currentQuestionId) return;
 
-      // A pending first read can set a different anonymous cookie after a quick vote.
+      const hasConfirmedVote =
+        loadedQuestionId === currentQuestionId && Boolean(voteStats?.hasVoted);
+      const requestId = activeRequestIdRef.current + 1;
+      const transition = beginVoteSubmission(submissionStateRef.current, {
+        questionId: currentQuestionId,
+        option,
+        requestId,
+        aggregateOnly,
+        hasConfirmedVote,
+        createSubmissionId: createTransientSubmissionId,
+      });
+      if (!transition.accepted) return;
+
+      // Commit the request identity and transition synchronously before issuing fetch.
+      activeRequestIdRef.current = requestId;
       voteReadControllerRef.current?.abort();
-      setSubmittingQuestionId(currentQuestionId);
-      setErrorMessage(null);
-      const requestId = ++activeRequestIdRef.current;
+      setReadError(null);
+      updateSubmissionState(transition.nextState);
 
+      let res: Response;
       try {
-        const res = await fetch(voteEndpoint, {
+        res = await fetch(voteEndpoint, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           cache: "no-store",
-          body: JSON.stringify({ questionId: currentQuestionId, option }),
+          body: JSON.stringify({
+            questionId: currentQuestionId,
+            option,
+            submissionId: transition.submissionId,
+          }),
         });
-
-        if (!res.ok) {
-          const errData = await res.json().catch(() => ({}));
-          throw new Error(errData.error || `HTTP ${res.status}: Could not record vote`);
-        }
-
-        const data: unknown = await res.json();
-        if (requestId === activeRequestIdRef.current) {
-          setVoteStats(parseVoteStats(data));
-          setLoadedQuestionId(currentQuestionId);
-          setSubmittingQuestionId(null);
-        }
       } catch (err: unknown) {
-        if (requestId === activeRequestIdRef.current) {
-          setSubmittingQuestionId(null);
-          const msg = err instanceof Error ? err.message : "Vote submission failed";
-          setErrorQuestionId(currentQuestionId);
-          setErrorMessage(msg);
+        if (requestId !== activeRequestIdRef.current) return;
+        const rawMsg = err instanceof Error ? err.message : "";
+        const resolved = resolveVoteSubmission(submissionStateRef.current, requestId, {
+          kind: "uncertain",
+          message:
+            !rawMsg || isNetworkFailureMessage(rawMsg)
+              ? "Could not confirm whether your vote was saved. Retry safely to confirm without double-counting."
+              : rawMsg,
+        });
+        if (resolved.applied) {
+          updateSubmissionState(resolved.nextState);
+        }
+        return;
+      }
+
+      if (!res.ok) {
+        const errData = (await res.json().catch(() => ({}))) as {
+          error?: unknown;
+          code?: unknown;
+          voteRecorded?: unknown;
+          selectedOption?: unknown;
+        };
+        if (requestId !== activeRequestIdRef.current) return;
+
+        // Server explicitly confirmed the write succeeded, but reading updated stats failed.
+        if (errData.voteRecorded === true) {
+          const committedOption: VoteOption =
+            errData.selectedOption === "A" || errData.selectedOption === "B"
+              ? errData.selectedOption
+              : option;
+          const resolved = resolveVoteSubmission(submissionStateRef.current, requestId, {
+            kind: "recorded_stats_unavailable",
+            selectedOption: committedOption,
+            message:
+              typeof errData.error === "string" && errData.error.trim().length > 0
+                ? errData.error
+                : "Your vote was recorded, but updated results are temporarily unavailable. Refresh to check.",
+          });
+          if (resolved.applied) {
+            updateSubmissionState(resolved.nextState);
+          }
+          return;
+        }
+
+        let message: string;
+        if (res.status === 429) {
+          message = formatRateLimitMessage(res);
+        } else {
+          message =
+            typeof errData.error === "string" && errData.error.trim().length > 0
+              ? errData.error
+              : `HTTP ${res.status}: Could not record vote`;
+        }
+
+        const isClient4xx = res.status >= 400 && res.status < 500;
+        const resolved = resolveVoteSubmission(submissionStateRef.current, requestId, {
+          kind: isClient4xx ? "http_4xx" : "uncertain",
+          message,
+        });
+        if (resolved.applied) {
+          updateSubmissionState(resolved.nextState);
+        }
+        return;
+      }
+
+      try {
+        const data: unknown = await res.json();
+        const parsed = parseVoteStats(data);
+        if (requestId !== activeRequestIdRef.current) return;
+        const resolved = resolveVoteSubmission(submissionStateRef.current, requestId, {
+          kind: "committed",
+        });
+        if (resolved.applied) {
+          updateSubmissionState(resolved.nextState);
+          setVoteStats(parsed);
+          setLoadedQuestionId(currentQuestionId);
+          setReadError(null);
+        }
+      } catch {
+        if (requestId !== activeRequestIdRef.current) return;
+        const resolved = resolveVoteSubmission(submissionStateRef.current, requestId, {
+          kind: "uncertain",
+          message:
+            "Could not confirm whether your vote was saved. Retry safely to confirm without double-counting.",
+        });
+        if (resolved.applied) {
+          updateSubmissionState(resolved.nextState);
         }
       }
     },
-    [aggregateOnly, currentQuestionId, isSubmitting, loadedQuestionId, voteEndpoint, voteStats],
+    [
+      aggregateOnly,
+      currentQuestionId,
+      loadedQuestionId,
+      updateSubmissionState,
+      voteEndpoint,
+      voteStats,
+    ],
   );
 
   // 3. 键盘快捷键监听 (A / B / 左右箭头选择与改选)
@@ -183,9 +361,19 @@ export function DuelArena({
         return;
       }
       if (document.querySelector(".presenter-page")) return;
+      const openDialogs = document.querySelectorAll("dialog[open]");
+      if (openDialogs.length > 0) {
+        const ownDialog = (arenaRef.current ?? document.getElementById("play"))?.closest(
+          "dialog[open]",
+        );
+        if (Array.from(openDialogs).some((dialog) => dialog !== ownDialog)) {
+          return;
+        }
+      }
       if (
         e.target instanceof HTMLInputElement ||
         e.target instanceof HTMLTextAreaElement ||
+        e.target instanceof HTMLSelectElement ||
         (e.target as HTMLElement)?.isContentEditable
       ) {
         return;
@@ -243,9 +431,39 @@ export function DuelArena({
   }
 
   const currentStats = loadedQuestionId === currentQuestionId ? voteStats : null;
-  const currentErrorMessage = errorQuestionId === currentQuestionId ? errorMessage : null;
-  const hasVoted = Boolean(currentStats?.hasVoted);
-  const userPick = currentStats?.selectedOption ?? null;
+  const currentReadError =
+    readError && readError.questionId === currentQuestionId ? readError.message : null;
+  const currentSubmissionError =
+    activeSubmission.phase === "uncertain" ||
+    activeSubmission.phase === "not_submitted" ||
+    activeSubmission.phase === "recorded_stats_unavailable"
+      ? activeSubmission.message
+      : null;
+  const currentErrorMessage = currentSubmissionError ?? currentReadError;
+  const confirmedOption =
+    activeSubmission.phase === "recorded_stats_unavailable" ||
+    activeSubmission.phase === "committed"
+      ? activeSubmission.option
+      : null;
+  const hasVoted = Boolean(currentStats?.hasVoted) || confirmedOption !== null;
+  const userPick = currentStats?.selectedOption ?? confirmedOption ?? null;
+  const isStatsAfterWriteReadError = activeSubmission.phase === "recorded_stats_unavailable";
+  const isUncertainSubmission = activeSubmission.phase === "uncertain";
+  const uncertainOption = isUncertainSubmission ? activeSubmission.option : null;
+  const isOptionDisabled = (option: VoteOption): boolean =>
+    isSubmitting ||
+    (aggregateOnly && (hasVoted || isUncertainSubmission)) ||
+    (uncertainOption !== null && uncertainOption !== option);
+  const retryButtonLabel = isStatsAfterWriteReadError ? "Refresh results" : "Retry";
+
+  const handleRetry = () => {
+    if (activeSubmission.phase === "uncertain" || activeSubmission.phase === "not_submitted") {
+      void handleVote(activeSubmission.option);
+      return;
+    }
+    setReadError(null);
+    setRefreshCount((count) => count + 1);
+  };
 
   if (appearance === "illustrated-kids")
     return (
@@ -255,7 +473,7 @@ export function DuelArena({
           a={question.optionA}
           b={question.optionB}
           selected={userPick}
-          busy={isSubmitting || (aggregateOnly && hasVoted)}
+          busy={isSubmitting || (aggregateOnly && (hasVoted || isUncertainSubmission))}
           onChoose={(option) => void handleVote(option)}
         />
         <p role="status" className="kids-example-status">
@@ -268,8 +486,8 @@ export function DuelArena({
         {currentErrorMessage && (
           <p className="kids-vote-error" role="alert">
             {currentErrorMessage}{" "}
-            <button type="button" onClick={() => setRefreshCount((count) => count + 1)}>
-              Retry
+            <button type="button" onClick={handleRetry}>
+              {retryButtonLabel}
             </button>
           </p>
         )}
@@ -298,7 +516,7 @@ export function DuelArena({
             className="choice-card dog-card"
             aria-label={`Choose: ${question.optionA}`}
             aria-pressed={userPick === "A"}
-            disabled={isSubmitting}
+            disabled={isOptionDisabled("A")}
             onClick={() => void handleVote("A")}
           >
             <ChoiceFrame variant="dog" />
@@ -319,7 +537,7 @@ export function DuelArena({
             className="choice-card cat-card"
             aria-label={`Choose: ${question.optionB}`}
             aria-pressed={userPick === "B"}
-            disabled={isSubmitting}
+            disabled={isOptionDisabled("B")}
             onClick={() => void handleVote("B")}
           >
             <ChoiceFrame variant="cat" />
@@ -368,8 +586,8 @@ export function DuelArena({
         {currentErrorMessage && (
           <p className="home-vote-error home-vote-error-overlay" role="alert">
             {currentErrorMessage}{" "}
-            <button type="button" onClick={() => setRefreshCount((count) => count + 1)}>
-              Retry
+            <button type="button" onClick={handleRetry}>
+              {retryButtonLabel}
             </button>
           </p>
         )}
@@ -392,8 +610,9 @@ export function DuelArena({
     const choice = (option: "A" | "B") => (
       <>
         <button
+          type="button"
           className={`choose-option choose-${option.toLowerCase()}`}
-          disabled={isSubmitting || (aggregateOnly && hasVoted)}
+          disabled={isOptionDisabled(option)}
           aria-label={`Choose option ${option}`}
           aria-pressed={userPick === option}
           onClick={() => void handleVote(option)}
@@ -407,7 +626,7 @@ export function DuelArena({
                 : "Choose This"}
         </button>
         {hasVoted && currentStats && (
-          <p className="play-vote-result">
+          <p className="play-vote-result" aria-live="polite">
             {option === "A" ? currentStats.percentageA : currentStats.percentageB}% ·{" "}
             {option === "A" ? currentStats.votesA : currentStats.votesB} votes
           </p>
@@ -416,11 +635,13 @@ export function DuelArena({
     );
     return (
       <section ref={arenaRef} id="play" className="illustrated-arena">
-        <PlayHeading question={question.question} />
+        <PlayHeading question={question.question} as={headingAs} />
         {currentErrorMessage && (
           <p className="play-error" role="alert">
             {currentErrorMessage}{" "}
-            <button onClick={() => setRefreshCount((c) => c + 1)}>Retry</button>
+            <button type="button" onClick={handleRetry}>
+              {retryButtonLabel}
+            </button>
           </p>
         )}
         <OptionPanels
@@ -499,22 +720,27 @@ export function DuelArena({
               Scene: {question.occasions[0]?.replace("-", " ")}
             </span>
           )}
-          <span className="rounded-md bg-surface-muted px-2 py-0.5 capitalize">
-            Difficulty: {question.difficulty}
-          </span>
+          {question.difficulty && (
+            <span className="rounded-md bg-surface-muted px-2 py-0.5 capitalize">
+              Difficulty: {question.difficulty}
+            </span>
+          )}
         </div>
       </div>
 
       {/* 错误反馈提示区 */}
       {currentErrorMessage && (
-        <div className="mb-6 flex items-center justify-between rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-xs text-red-800 dark:text-red-300">
+        <div
+          role="alert"
+          className="mb-6 flex items-center justify-between rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-xs text-red-800 dark:text-red-300"
+        >
           <span>{currentErrorMessage}</span>
           <button
             type="button"
-            onClick={() => setRefreshCount((c) => c + 1)}
+            onClick={handleRetry}
             className="font-bold underline underline-offset-2 hover:opacity-80"
           >
-            Retry
+            {retryButtonLabel}
           </button>
         </div>
       )}
@@ -532,7 +758,7 @@ export function DuelArena({
         <button
           type="button"
           onClick={() => void handleVote("A")}
-          disabled={isSubmitting || (aggregateOnly && hasVoted)}
+          disabled={isOptionDisabled("A")}
           aria-pressed={userPick === "A"}
           className={`group relative flex min-h-[220px] flex-col justify-between rounded-2xl border p-6 text-left transition-all sm:min-h-[260px] sm:p-8 ${
             userPick === "A"
@@ -559,7 +785,9 @@ export function DuelArena({
             {hasVoted && currentStats && (
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between text-xs font-bold text-foreground">
-                  <span className="text-[#e27d32]">{currentStats.percentageA}%</span>
+                  <span className="text-[#9c4307] dark:text-[#f59e0b]">
+                    {currentStats.percentageA}%
+                  </span>
                   <span className="text-muted">{currentStats.votesA.toLocaleString()} votes</span>
                 </div>
                 <div className="h-2 w-full overflow-hidden rounded-full bg-surface-muted">
@@ -598,7 +826,7 @@ export function DuelArena({
         <button
           type="button"
           onClick={() => void handleVote("B")}
-          disabled={isSubmitting || (aggregateOnly && hasVoted)}
+          disabled={isOptionDisabled("B")}
           aria-pressed={userPick === "B"}
           className={`group relative flex min-h-[220px] flex-col justify-between rounded-2xl border p-6 text-left transition-all sm:min-h-[260px] sm:p-8 ${
             userPick === "B"
@@ -625,7 +853,9 @@ export function DuelArena({
             {hasVoted && currentStats && (
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between text-xs font-bold text-foreground">
-                  <span className="text-[#19a4b8]">{currentStats.percentageB}%</span>
+                  <span className="text-[#0e6d7c] dark:text-[#22d3ee]">
+                    {currentStats.percentageB}%
+                  </span>
                   <span className="text-muted">{currentStats.votesB.toLocaleString()} votes</span>
                 </div>
                 <div className="h-2 w-full overflow-hidden rounded-full bg-surface-muted">
@@ -663,24 +893,26 @@ export function DuelArena({
 
       {/* 底部反馈与切题按钮组 */}
       <div className="mt-8 flex flex-col items-center justify-center gap-4 text-center sm:mt-10">
-        {hasVoted && currentStats ? (
-          <div className="animate-in fade-in slide-in-from-bottom-2 duration-300">
-            <p className="text-sm font-medium text-foreground">
-              You chose{" "}
-              <span className="font-bold underline decoration-[#e27d32] underline-offset-4">
-                {userPick === "A" ? question.optionA : question.optionB}
-              </span>
-              . Total of {currentStats.total.toLocaleString()} votes received on wyrplay.com.
-              {aggregateOnly
-                ? " This Kids vote is counted without retaining a reusable voter identifier."
-                : " Click the other option to change your choice anytime!"}
+        <div aria-live="polite">
+          {hasVoted && currentStats ? (
+            <div className="animate-in fade-in slide-in-from-bottom-2 duration-300">
+              <p className="text-sm font-medium text-foreground">
+                You chose{" "}
+                <span className="font-bold underline decoration-[#e27d32] underline-offset-4">
+                  {userPick === "A" ? question.optionA : question.optionB}
+                </span>
+                . Total of {currentStats.total.toLocaleString()} votes received on wyrplay.com.
+                {aggregateOnly
+                  ? " This Kids vote is counted without retaining a reusable voter identifier."
+                  : " Click the other option to change your choice anytime!"}
+              </p>
+            </div>
+          ) : (
+            <p className="text-xs text-muted">
+              Tap Option A or B above to submit your stance and view community results.
             </p>
-          </div>
-        ) : (
-          <p className="text-xs text-muted">
-            Tap Option A or B above to submit your stance and view community results.
-          </p>
-        )}
+          )}
+        </div>
 
         <div className="flex flex-wrap items-center justify-center gap-3">
           <button

@@ -21,6 +21,7 @@ import {
   recordVote,
   usesAggregateOnlyVoting,
 } from "@/modules/would-you-rather/server/voting-service";
+import { resolveVoterCookie } from "@/platform/security/vote-request";
 import { TEST_FIXTURE_QUESTIONS } from "../../../tests/fixtures/test-questions";
 
 const databaseUrl = process.env.TEST_DATABASE_URL;
@@ -270,19 +271,15 @@ describe("WYR Real Anonymous Voting Database Integration", () => {
     expect(queried.selectedOption).toBe("B");
   });
 
-  it("allows a Kids-safe question to change A to B in a general experience", async () => {
+  it("rejects persistent voting via recordVote for Kids-collection questions", async () => {
     const params = {
       questionId: "test-001",
       option: "A" as const,
       anonymousVoterId: "general-kids-safe-voter",
     };
-    const first = await recordVote(params, votingOptions);
-    expect(first.selectedOption).toBe("A");
-    const changed = await recordVote({ ...params, option: "B" }, votingOptions);
-    expect(changed.selectedOption).toBe("B");
-    expect(changed.total).toBe(first.total);
-    expect(changed.votesA).toBe(first.votesA - 1);
-    expect(changed.votesB).toBe(first.votesB + 1);
+    await expect(recordVote(params, votingOptions)).rejects.toThrow(
+      /requires aggregate-only voting/i,
+    );
   });
 
   it("uses aggregate-only voting for Kids questions without a reusable voter identifier", async () => {
@@ -318,6 +315,79 @@ describe("WYR Real Anonymous Voting Database Integration", () => {
     const reloaded = await getQuestionVoteStats(questionId, "persistent-kids-voter", votingOptions);
     expect(reloaded.hasVoted).toBe(false);
     expect(reloaded.selectedOption).toBeNull();
+  });
+
+  it("enforces single-submission idempotency for Kids aggregate votes without cross-question linkage", async () => {
+    const questionId = "test-001";
+    const submissionId = "33333333-3333-4333-8333-333333333333";
+
+    const before = await database.db
+      .select()
+      .from(wyrVotes)
+      .where(eq(wyrVotes.questionId, questionId));
+
+    const first = await recordAggregateOnlyVote(
+      { questionId, option: "B", submissionId },
+      votingOptions,
+    );
+    const retry = await recordAggregateOnlyVote(
+      { questionId, option: "B", submissionId },
+      votingOptions,
+    );
+
+    expect(retry.total).toBe(first.total);
+    expect(retry.votesB).toBe(first.votesB);
+
+    const after = await database.db
+      .select()
+      .from(wyrVotes)
+      .where(eq(wyrVotes.questionId, questionId));
+    expect(after).toHaveLength(before.length + 1);
+
+    const inserted = after.find((row) => !before.some((oldRow) => oldRow.id === row.id));
+    expect(inserted?.anonymousVoterId).toMatch(/^aggregate:[0-9a-f]{64}$/);
+    expect(inserted?.anonymousVoterId).not.toContain(submissionId);
+  });
+
+  it("keeps a single voter identity and single DB row across cookieless initial retry and subsequent A->B switch", async () => {
+    const questionId = "wyr-000060";
+    expect(usesAggregateOnlyVoting(questionId)).toBe(false);
+    const submissionId = "44444444-4444-4444-8444-444444444444";
+
+    // Attempt 1 (no Cookie yet) writes A, then imagine response was lost before Set-Cookie reached browser
+    const firstIdentity = resolveVoterCookie(undefined, submissionId);
+    expect(firstIdentity.isNew).toBe(true);
+    const firstWrite = await recordVote(
+      { questionId, option: "A", anonymousVoterId: firstIdentity.voterId },
+      { db: database.db },
+    );
+
+    // Attempt 2 (still no Cookie, retrying same submissionId) derives identical voterId -> zero duplicate row
+    const retryIdentity = resolveVoterCookie(undefined, submissionId);
+    expect(retryIdentity.voterId).toBe(firstIdentity.voterId);
+    const retryWrite = await recordVote(
+      { questionId, option: "A", anonymousVoterId: retryIdentity.voterId },
+      { db: database.db },
+    );
+    expect(retryWrite.total).toBe(firstWrite.total);
+    expect(retryWrite.votesA).toBe(firstWrite.votesA);
+
+    // Attempt 3 (now browser holds Cookie) switches A -> B -> updates the single existing row
+    const cookieIdentity = resolveVoterCookie(retryIdentity.voterId);
+    expect(cookieIdentity.isNew).toBe(false);
+    expect(cookieIdentity.voterId).toBe(firstIdentity.voterId);
+    const switched = await recordVote(
+      { questionId, option: "B", anonymousVoterId: cookieIdentity.voterId },
+      { db: database.db },
+    );
+    expect(switched.total).toBe(firstWrite.total);
+    expect(switched.selectedOption).toBe("B");
+
+    const rows = await database.db
+      .select()
+      .from(wyrVotes)
+      .where(eq(wyrVotes.questionId, questionId));
+    expect(rows.filter((row) => row.anonymousVoterId === firstIdentity.voterId)).toHaveLength(1);
   });
 });
 

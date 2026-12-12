@@ -33,6 +33,7 @@ import {
   getSheetPagePlayUrl,
   getQrDataUrl,
   getQrImage,
+  getSyncQrSvgDataUrl,
   getVisualImage,
   PRINT_QR_CONFIG,
 } from "./print-renderer";
@@ -50,6 +51,7 @@ const printThemes: readonly [FeaturedCollectionKey, string][] = [
 
 const printAudiences: readonly [FinderAge, string][] = [
   ["kids", "Kids"],
+  ["4-6", "Ages 4–6"],
   ["7-9", "Ages 7–9"],
   ["10-12", "Ages 10–12"],
   ["teens", "Teens 13–17"],
@@ -62,6 +64,9 @@ const printScenarios: readonly [Occasion, string][] = [
   ["road-trip", "Road Trip"],
   ["date-night", "Date Night"],
   ["dinner", "Dinner"],
+  ["sleepover", "Sleepover"],
+  ["icebreakers", "Icebreakers"],
+  ["birthday-party", "Birthday Party"],
 ];
 
 function PrintPageContent({
@@ -86,6 +91,9 @@ function PrintPageContent({
   const availablePool = useRequestedSet ? requestedPool : generatedPool;
 
   const [questionCount, setQuestionCount] = useState<number | null>(null);
+  const [questionCountInput, setQuestionCountInput] = useState<string>(() =>
+    availablePool.length ? String(availablePool.length) : "",
+  );
   const pool = useMemo(
     () => availablePool.slice(0, questionCount ?? availablePool.length),
     [availablePool, questionCount],
@@ -117,12 +125,18 @@ function PrintPageContent({
     setPage(0);
   }, [requestedSet]);
 
+  useEffect(() => {
+    const effective = Math.min(questionCount ?? availablePool.length, availablePool.length);
+    setQuestionCountInput(availablePool.length ? String(effective) : "");
+  }, [availablePool.length, questionCount]);
+
   // 资源与预览状态
   const [previewUrl, setPreviewUrl] = useState<string>("");
   const previewUrlRef = useRef("");
   const [currentCanvas, setCurrentCanvas] = useState<HTMLCanvasElement | null>(null);
   const [error, setError] = useState("");
   const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
+  const [isGeneratingPng, setIsGeneratingPng] = useState(false);
 
   // 格式切换时重置合适的每页题数
   const handleFormatChange = (newFormat: PrintFormat) => {
@@ -308,7 +322,7 @@ function PrintPageContent({
     };
   }, [layout, page, totalPages, format, marks, showNumbers, qrCodeEnabled, logo]);
 
-  // 当关闭二维码时清空可能缓存的打印二维码
+  // 当关闭二维码时清空可能缓存的打印二维码（避免 512 题全量后台生成阻塞首屏与打印）
   useEffect(() => {
     if (!qrCodeEnabled) {
       setPrintQrData(new Map());
@@ -366,7 +380,9 @@ function PrintPageContent({
 
   // 导出当前页为高清 PNG
   async function downloadPng() {
-    if (!layout || !totalPages || !currentCanvas || !logo) return;
+    if (!layout || !totalPages || !currentCanvas || !logo || isGeneratingPng) return;
+    setError("");
+    setIsGeneratingPng(true);
     try {
       const currentPageIndex = Math.min(Math.max(0, page), totalPages - 1);
       const currentPlacements = layout.pages[currentPageIndex] ?? [];
@@ -421,29 +437,24 @@ function PrintPageContent({
         qrImageMap,
         visualImageMap,
       );
-      canvas.toBlob((blob) => {
-        if (!blob) {
-          setError("PNG export failed. Please try again.");
-          return;
-        }
-        void (async () => {
-          try {
-            const output = await pngWithDpi(blob, 300);
-            const url = URL.createObjectURL(output);
-            const link = document.createElement("a");
-            link.href = url;
-            link.download = `wyrplay-${format}-${paper}-page-${page + 1}.png`;
-            link.click();
-            setTimeout(() => URL.revokeObjectURL(url), 1000);
-          } catch (err) {
-            setError(
-              `PNG export failed. ${err instanceof Error ? err.message : "Please try again."}`,
-            );
-          }
-        })();
-      }, "image/png");
+      const blob = await new Promise<Blob | null>((resolve) =>
+        canvas.toBlob((result) => resolve(result), "image/png"),
+      );
+      if (!blob) {
+        setError("PNG export failed. Please try again.");
+        return;
+      }
+      const output = await pngWithDpi(blob, 300);
+      const url = URL.createObjectURL(output);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `wyrplay-${format}-${paper}-page-${page + 1}.png`;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch (err) {
       setError(`PNG export failed. ${err instanceof Error ? err.message : "Please try again."}`);
+    } finally {
+      setIsGeneratingPng(false);
     }
   }
 
@@ -537,6 +548,7 @@ function PrintPageContent({
                 onClick={() => {
                   setUseRequestedSet(false);
                   setQuestionCount(null);
+                  setQuestionCountInput(generatedPool.length ? String(generatedPool.length) : "");
                   setPage(0);
                 }}
               >
@@ -644,8 +656,13 @@ function PrintPageContent({
                     type="button"
                     className="generate-set"
                     onClick={() => {
+                      const nextLength = filterPrintQuestions(
+                        questions,
+                        questionCriteriaDraft,
+                      ).length;
                       setQuestionCriteria(questionCriteriaDraft);
                       setQuestionCount(null);
+                      setQuestionCountInput(nextLength ? String(nextLength) : "");
                       setPage(0);
                     }}
                   >
@@ -655,9 +672,11 @@ function PrintPageContent({
                     type="button"
                     className="reset-set"
                     onClick={() => {
+                      const nextLength = filterPrintQuestions(questions, {}).length;
                       setQuestionCriteriaDraft({});
                       setQuestionCriteria({});
                       setQuestionCount(null);
+                      setQuestionCountInput(nextLength ? String(nextLength) : "");
                       setPage(0);
                     }}
                   >
@@ -712,12 +731,48 @@ function PrintPageContent({
                 min={1}
                 max={availablePool.length || 1}
                 disabled={!availablePool.length}
-                value={Math.min(questionCount ?? availablePool.length, availablePool.length)}
+                value={questionCountInput}
                 onChange={(event) => {
-                  const value = event.target.valueAsNumber;
-                  if (Number.isInteger(value) && value >= 1 && value <= availablePool.length) {
+                  const raw = event.target.value;
+                  setQuestionCountInput(raw);
+                  if (raw.trim() === "") return;
+                  const value = Number.parseInt(raw, 10);
+                  if (
+                    /^\d+$/.test(raw.trim()) &&
+                    Number.isInteger(value) &&
+                    value >= 1 &&
+                    value <= availablePool.length
+                  ) {
                     setQuestionCount(value);
                     setPage(0);
+                  }
+                }}
+                onBlur={() => {
+                  if (!availablePool.length) {
+                    setQuestionCountInput("");
+                    return;
+                  }
+                  const trimmed = questionCountInput.trim();
+                  if (trimmed === "") {
+                    const effective = Math.min(
+                      questionCount ?? availablePool.length,
+                      availablePool.length,
+                    );
+                    setQuestionCountInput(String(effective));
+                    return;
+                  }
+                  const parsed = Number.parseInt(trimmed, 10);
+                  if (Number.isInteger(parsed)) {
+                    const clamped = Math.min(Math.max(parsed, 1), availablePool.length);
+                    setQuestionCount(clamped);
+                    setQuestionCountInput(String(clamped));
+                    setPage(0);
+                  } else {
+                    const effective = Math.min(
+                      questionCount ?? availablePool.length,
+                      availablePool.length,
+                    );
+                    setQuestionCountInput(String(effective));
                   }
                 }}
               />
@@ -876,7 +931,13 @@ function PrintPageContent({
                 }
               />
             ) : (
-              <p role="status">{error || "No approved questions in this set."}</p>
+              <p role="status">
+                {error
+                  ? error
+                  : pool.length > 0
+                    ? "Preparing print preview…"
+                    : "No approved questions in this set."}
+              </p>
             )}
           </div>
 
@@ -903,9 +964,9 @@ function PrintPageContent({
             <button
               type="button"
               onClick={() => void downloadPng()}
-              disabled={!totalPages || !currentCanvas || !logo}
+              disabled={!totalPages || !currentCanvas || !logo || isGeneratingPng}
             >
-              PNG
+              {isGeneratingPng ? "Generating PNG…" : "PNG"}
             </button>
             <button
               type="button"
@@ -948,7 +1009,8 @@ function PrintPageContent({
                         typeof window !== "undefined"
                           ? getSheetPagePlayUrl(placements, window.location.origin)
                           : getSheetPagePlayUrl(placements);
-                      const qrSrc = printQrData.get(pagePlayUrl);
+                      const qrSrc =
+                        printQrData.get(pagePlayUrl) ?? getSyncQrSvgDataUrl(pagePlayUrl);
                       return (
                         <div style={{ textAlign: "right" }}>
                           {qrSrc ? (
@@ -1011,7 +1073,8 @@ function PrintPageContent({
                             typeof window !== "undefined"
                               ? getCardPlayUrl(p.question, window.location.origin)
                               : getCardPlayUrl(p.question);
-                          const qrSrc = printQrData.get(cardPlayUrl);
+                          const qrSrc =
+                            printQrData.get(cardPlayUrl) ?? getSyncQrSvgDataUrl(cardPlayUrl);
                           return qrSrc ? (
                             <img
                               src={qrSrc}
@@ -1249,26 +1312,29 @@ function PrintPageContent({
                                 gap: "16pt",
                                 paddingLeft: "10pt",
                                 paddingTop: "1pt",
+                                flexShrink: 0,
                               }}
                             >
-                              <span
-                                style={{
-                                  border: "1pt solid #a9b8cf",
-                                  borderRadius: "50%",
-                                  width: "12pt",
-                                  height: "12pt",
-                                  display: "inline-block",
-                                }}
-                              />
-                              <span
-                                style={{
-                                  border: "1pt solid #a9b8cf",
-                                  borderRadius: "50%",
-                                  width: "12pt",
-                                  height: "12pt",
-                                  display: "inline-block",
-                                }}
-                              />
+                              {(["A", "B"] as const).map((option) => (
+                                <span
+                                  key={option}
+                                  style={{
+                                    border: "1pt solid #a9b8cf",
+                                    borderRadius: "50%",
+                                    width: "14pt",
+                                    height: "14pt",
+                                    display: "inline-flex",
+                                    alignItems: "center",
+                                    justifyContent: "center",
+                                    fontSize: "8pt",
+                                    fontWeight: 700,
+                                    color: "#090e20",
+                                    lineHeight: 1,
+                                  }}
+                                >
+                                  {option}
+                                </span>
+                              ))}
                             </div>
                           )}
                         </div>

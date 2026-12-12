@@ -24,7 +24,9 @@ for (const ids of [
   Array.from({ length: 11 }, (_, i) => `wyr-${String(i + 1).padStart(6, "0")}`),
 ]) {
   it(`rejects invalid batch input before querying: ${JSON.stringify(ids)}`, async () => {
-    expect((await GET(request(ids))).status).toBe(400);
+    const response = await GET(request(ids));
+    expect(response.status).toBe(400);
+    expect(response.headers.get("cache-control")).toBe("private, no-store, no-cache, max-age=0");
     expect(batch).not.toHaveBeenCalled();
   });
 }
@@ -45,13 +47,20 @@ it("returns only page aggregates with no identity cookie and no-store", async ()
   expect(response.status).toBe(200);
   expect(await response.json()).toEqual(summaries);
   expect(response.headers.get("set-cookie")).toBeNull();
-  expect(response.headers.get("cache-control")).toContain("no-store");
+  expect(response.headers.get("cache-control")).toBe("private, no-store, no-cache, max-age=0");
 });
 it("records unexpected batch errors on the server and sends a stable public error", async () => {
   batch.mockRejectedValue(new Error("private driver detail"));
-  const log = vi.spyOn(console, "error").mockImplementation(() => {});
+  const log = vi.spyOn(console, "log").mockImplementation(() => {});
   const response = await GET(request(["wyr-000001"]));
   expect(response.status).toBe(500);
+  expect(response.headers.get("cache-control")).toBe("private, no-store, no-cache, max-age=0");
   expect(await response.json()).toEqual({ error: "Failed to load vote stats" });
-  expect(log).toHaveBeenCalled();
+  expect(log).toHaveBeenCalledTimes(1);
+  const logged = JSON.parse(String(log.mock.calls[0]?.[0] ?? "{}")) as {
+    level?: string;
+    component?: string;
+  };
+  expect(logged.level).toBe("error");
+  expect(logged.component).toBe("api:wyr-vote-stats");
 });

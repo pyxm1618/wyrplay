@@ -1,17 +1,64 @@
 /_next/static/*
   Cache-Control: public, max-age=31536000, immutable
+  X-Content-Type-Options: nosniff
+  Cross-Origin-Resource-Policy: same-site
 
 /kids-art/optimized/*
   Cache-Control: public, max-age=31536000, immutable
+  X-Content-Type-Options: nosniff
+  Cross-Origin-Resource-Policy: same-site
 
 /home-art/*
   Cache-Control: public, max-age=2678400, stale-while-revalidate=86400
+  X-Content-Type-Options: nosniff
+  Cross-Origin-Resource-Policy: same-site
 
 /home-fonts/*
   Cache-Control: public, max-age=2678400, stale-while-revalidate=86400
+  X-Content-Type-Options: nosniff
+  Cross-Origin-Resource-Policy: same-site
 
 /finder/fonts/*
   Cache-Control: public, max-age=2678400, stale-while-revalidate=86400
+  X-Content-Type-Options: nosniff
+  Cross-Origin-Resource-Policy: same-site
+
+/finder/assets/*
+  Cache-Control: public, max-age=2678400, stale-while-revalidate=86400
+  X-Content-Type-Options: nosniff
+  Cross-Origin-Resource-Policy: same-site
 
 /leaderboard-fonts/*
   Cache-Control: public, max-age=2678400, stale-while-revalidate=86400
+  X-Content-Type-Options: nosniff
+  Cross-Origin-Resource-Policy: same-site
+
+/leaderboard-art/*
+  Cache-Control: public, max-age=2678400, stale-while-revalidate=86400
+  X-Content-Type-Options: nosniff
+  Cross-Origin-Resource-Policy: same-site
+
+/play-art/*
+  Cache-Control: public, max-age=2678400, stale-while-revalidate=86400
+  X-Content-Type-Options: nosniff
+  Cross-Origin-Resource-Policy: same-site
+
+/status-art/*
+  Cache-Control: public, max-age=2678400, stale-while-revalidate=86400
+  X-Content-Type-Options: nosniff
+  Cross-Origin-Resource-Policy: same-site
+
+/account-art/*
+  Cache-Control: public, max-age=2678400, stale-while-revalidate=86400
+  X-Content-Type-Options: nosniff
+  Cross-Origin-Resource-Policy: same-site
+
+/brand/*
+  Cache-Control: public, max-age=2678400, stale-while-revalidate=86400
+  X-Content-Type-Options: nosniff
+  Cross-Origin-Resource-Policy: same-site
+
+/og/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+  X-Content-Type-Options: nosniff
+  Cross-Origin-Resource-Policy: same-site

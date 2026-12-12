@@ -50,10 +50,27 @@ describe("buildContentSecurityPolicy", () => {
     for (const directive of ["script-src", "connect-src", "img-src"]) {
       const sources = csp.split("; ").find((part) => part.startsWith(`${directive} `));
       expect(sources).toContain("https://*.clarity.ms");
-      if (directive !== "script-src") expect(sources).toContain("https://c.bing.com");
+      if (directive !== "script-src") {
+        expect(sources).toContain("https://c.bing.com");
+        expect(sources).toContain("https://*.google-analytics.com");
+        expect(sources).toContain("https://*.analytics.google.com");
+      }
     }
     expect(csp).toContain("https://challenges.cloudflare.com");
     expect(csp).toContain("'unsafe-eval'");
     expect(csp).not.toContain("upgrade-insecure-requests");
+  });
+
+  it("omits GA4 wildcard endpoints when ga4 analytics is disabled", () => {
+    const csp = buildContentSecurityPolicy({
+      nonce: "test-nonce",
+      development: false,
+      production: true,
+      analytics: { ga4: false, clarity: false },
+      turnstile: false,
+    });
+
+    expect(csp).not.toContain("https://*.google-analytics.com");
+    expect(csp).not.toContain("https://*.analytics.google.com");
   });
 });

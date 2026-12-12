@@ -10,7 +10,7 @@ export const metadata: Metadata = rootMetadata();
 
 export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
   return (
-    <html lang={siteConfig.defaultLocale} data-theme="dark">
+    <html lang={siteConfig.defaultLocale} data-theme="light">
       <head>
         <meta name="google-adsense-account" content="ca-pub-2804737462866511" />
       </head>

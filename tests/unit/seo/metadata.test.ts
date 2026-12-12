@@ -14,7 +14,7 @@ const site: SiteSeoConfig = {
   defaultTitle: "Example",
   titleTemplate: "%s | Example",
   defaultDescription: "A sufficiently detailed default description for the example site.",
-  defaultOgImage: "/og/default.svg",
+  defaultOgImage: "/og/default.png",
   releaseStatus: "reviewed",
 };
 
@@ -80,4 +80,17 @@ it("makes private routes noindex nofollow", () => {
     index: false,
     follow: false,
   });
+});
+
+it("emits explicit OpenGraph image dimensions and alt text while preserving Twitter images", () => {
+  const metadata = metadataForRoute(registry, "/", "production");
+  expect(metadata.openGraph?.images).toEqual([
+    {
+      url: "/og/default.png",
+      width: 1200,
+      height: 630,
+      alt: "Example Home",
+    },
+  ]);
+  expect(metadata.twitter?.images).toEqual(["/og/default.png"]);
 });

@@ -49,6 +49,7 @@ function VoteCount({
 }) {
   return (
     <button
+      type="button"
       className={className}
       onClick={onOpen}
       aria-label={`Vote on question ${entry.question.id}`}
@@ -117,6 +118,12 @@ export function LeaderboardPage({ result }: { result: LeaderboardResult }) {
     period === "all" ? snapshot?.totalVotes : ranked.reduce((sum, entry) => sum + entry.votes, 0);
   const currentRankedCount =
     period === "all" ? snapshot?.entries.filter((entry) => entry.total > 0).length : ranked.length;
+  const currentPeriodVoters =
+    period === "month"
+      ? (snapshot?.monthVoters ?? snapshot?.anonymousVoters)
+      : period === "week"
+        ? (snapshot?.weekVoters ?? snapshot?.anonymousVoters)
+        : snapshot?.anonymousVoters;
 
   return (
     <div className="leaderboard-page" aria-busy={refreshing}>
@@ -163,6 +170,7 @@ export function LeaderboardPage({ result }: { result: LeaderboardResult }) {
             <div className="period-tabs" role="group" aria-label="Time period">
               {periods.map((item) => (
                 <button
+                  type="button"
                   key={item.key}
                   className={period === item.key ? "active" : ""}
                   aria-pressed={period === item.key}
@@ -173,6 +181,7 @@ export function LeaderboardPage({ result }: { result: LeaderboardResult }) {
               ))}
             </div>
             <button
+              type="button"
               className="dark-button"
               aria-label="Search ranked questions"
               onClick={() => {
@@ -198,7 +207,12 @@ export function LeaderboardPage({ result }: { result: LeaderboardResult }) {
                   <div className="ranking-status" role="alert">
                     <strong>Rankings are unavailable</strong>
                     <p>We could not load the voting data. No rankings or totals are shown.</p>
-                    <button className="dark-button" disabled={refreshing} onClick={refresh}>
+                    <button
+                      type="button"
+                      className="dark-button"
+                      disabled={refreshing}
+                      onClick={refresh}
+                    >
                       {refreshing ? "Retrying…" : "Retry"}
                     </button>
                   </div>
@@ -228,6 +242,7 @@ export function LeaderboardPage({ result }: { result: LeaderboardResult }) {
                       {entry ? (
                         <>
                           <button
+                            type="button"
                             className="question-open"
                             onClick={() => openQuestion(entry)}
                             aria-label={`Open question: ${entry.question.question}`}
@@ -268,6 +283,7 @@ export function LeaderboardPage({ result }: { result: LeaderboardResult }) {
                       >
                         <span className={`rank-number rank-${entry.rank}`}>{entry.rank}</span>
                         <button
+                          type="button"
                           className="row-art-button"
                           onClick={() => openQuestion(entry)}
                           aria-label={`Open question ${entry.question.id}`}
@@ -276,6 +292,7 @@ export function LeaderboardPage({ result }: { result: LeaderboardResult }) {
                         </button>
                         <div className="row-content">
                           <button
+                            type="button"
                             className="row-title"
                             onClick={() => openQuestion(entry)}
                             title={entry.question.question}
@@ -296,7 +313,11 @@ export function LeaderboardPage({ result }: { result: LeaderboardResult }) {
               )}
               {view.pages > 1 && (
                 <nav className="pagination" aria-label="Ranking pages">
-                  <button disabled={view.current === 1} onClick={() => setPage(view.current - 1)}>
+                  <button
+                    type="button"
+                    disabled={view.current === 1}
+                    onClick={() => setPage(view.current - 1)}
+                  >
                     ← Previous
                   </button>
                   {pageNumbers.map((n, index) => (
@@ -305,6 +326,7 @@ export function LeaderboardPage({ result }: { result: LeaderboardResult }) {
                         <span aria-hidden="true">…</span>
                       )}
                       <button
+                        type="button"
                         className={view.current === n ? "current" : ""}
                         aria-current={view.current === n ? "page" : undefined}
                         aria-label={`Page ${n}`}
@@ -315,6 +337,7 @@ export function LeaderboardPage({ result }: { result: LeaderboardResult }) {
                     </span>
                   ))}
                   <button
+                    type="button"
                     disabled={view.current === view.pages}
                     onClick={() => setPage(view.current + 1)}
                   >
@@ -347,10 +370,10 @@ export function LeaderboardPage({ result }: { result: LeaderboardResult }) {
                   },
                   {
                     icon: "people",
-                    value: snapshot?.anonymousVoters,
+                    value: currentPeriodVoters,
                     label: "Voting identities",
                     title:
-                      "Anonymous vote identities. Kids votes are recorded separately; this is not a unique-person count.",
+                      "Anonymous vote identities in this period. Kids votes are recorded separately; this is not a unique-person count.",
                   },
                   {
                     icon: "question",
@@ -405,6 +428,7 @@ export function LeaderboardPage({ result }: { result: LeaderboardResult }) {
           aria-labelledby="search-title"
         >
           <button
+            type="button"
             className="dialog-close"
             aria-label="Close search"
             onClick={() => searchDialog.current?.close()}
@@ -427,7 +451,7 @@ export function LeaderboardPage({ result }: { result: LeaderboardResult }) {
               </label>
               <div className="search-results">
                 {searchMatches.map((entry) => (
-                  <button key={entry.question.id} onClick={() => openQuestion(entry)}>
+                  <button type="button" key={entry.question.id} onClick={() => openQuestion(entry)}>
                     <ChoiceArt className="search-art" />
                     <span>{entry.question.question}</span>
                     <Icon name="arrow" />
@@ -455,6 +479,7 @@ export function LeaderboardPage({ result }: { result: LeaderboardResult }) {
         }}
       >
         <button
+          type="button"
           className="leaderboard-vote-close"
           aria-label="Close voting"
           onClick={() => voteDialog.current?.close()}
@@ -465,6 +490,7 @@ export function LeaderboardPage({ result }: { result: LeaderboardResult }) {
           <div className="leaderboard-voting">
             <DuelArena
               appearance="illustrated-play"
+              headingAs="h2"
               key={selected.question.id}
               question={selected.question}
               currentIndex={Math.max(0, selectedIndex)}
@@ -474,10 +500,18 @@ export function LeaderboardPage({ result }: { result: LeaderboardResult }) {
               onRandom={() => navigateQuestion(true)}
             />
             <div className="vote-navigation">
-              <button disabled={ranked.length < 2} onClick={() => navigateQuestion(false)}>
+              <button
+                type="button"
+                disabled={ranked.length < 2}
+                onClick={() => navigateQuestion(false)}
+              >
                 Next Question →
               </button>
-              <button disabled={ranked.length < 2} onClick={() => navigateQuestion(true)}>
+              <button
+                type="button"
+                disabled={ranked.length < 2}
+                onClick={() => navigateQuestion(true)}
+              >
                 Random
               </button>
             </div>

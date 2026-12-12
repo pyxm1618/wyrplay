@@ -50,7 +50,7 @@ export function CategoryExplorer() {
                   ) : (
                     <Link
                       href={`/find-questions?${new URLSearchParams({ [["teens", "adults"].includes(item.id) ? "age" : "relationship"]: item.id })}`}
-                      className="text-sm font-medium text-foreground"
+                      className="text-sm font-medium text-foreground underline-offset-4 transition hover:text-[#9c4307] dark:hover:text-[#f0893f] hover:underline"
                     >
                       {item.name} →
                     </Link>
@@ -79,7 +79,7 @@ export function CategoryExplorer() {
                 <div key={item.id} className="flex items-start justify-between gap-2">
                   <Link
                     href={`/find-questions?${new URLSearchParams({ occasion: item.id === "icebreaker" ? "icebreakers" : item.id })}`}
-                    className="text-sm font-medium text-foreground"
+                    className="text-sm font-medium text-foreground underline-offset-4 transition hover:text-[#0e6d7c] dark:hover:text-[#38c4d8] hover:underline"
                   >
                     {item.name} →
                   </Link>
@@ -113,11 +113,16 @@ export function CategoryExplorer() {
                       {item.name} →
                     </Link>
                   ) : item.id === "clean" ? (
-                    <span className="text-sm font-medium text-foreground">{item.name}</span>
+                    <Link
+                      href="/would-you-rather-questions-for-kids"
+                      className="text-sm font-medium text-foreground underline-offset-4 transition hover:text-[#0e6d7c] dark:hover:text-[#38c4d8] hover:underline"
+                    >
+                      {item.name} →
+                    </Link>
                   ) : (
                     <Link
                       href={`/find-questions?${new URLSearchParams({ [item.id === "easy" ? "difficulty" : "tone"]: item.id })}`}
-                      className="text-sm font-medium text-foreground"
+                      className="text-sm font-medium text-foreground underline-offset-4 transition hover:text-[#0e6d7c] dark:hover:text-[#38c4d8] hover:underline"
                     >
                       {item.name} →
                     </Link>

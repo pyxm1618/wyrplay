@@ -9,17 +9,37 @@ import type { DatabaseClient } from "@/platform/database/client";
 const MAX_BODY_BYTES = 4096;
 const VOTE_WINDOW_MS = 60_000;
 const MAX_VOTES_PER_WINDOW = 60;
+const UUID_V4_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+export function parseVoteSubmissionId(value: unknown): string | undefined | "invalid" {
+  if (value === undefined) return undefined;
+  if (typeof value !== "string") return "invalid";
+  const trimmed = value.trim();
+  return UUID_V4_PATTERN.test(trimmed) ? trimmed.toLowerCase() : "invalid";
+}
+
+function deriveInitialVoterId(submissionId: string): string {
+  const digest = createHash("sha256").update(`wyr-initial-voter\0${submissionId}`).digest();
+  // Format as valid RFC 4122 UUID v4 so subsequent requests pass resolveVoterCookie validation.
+  digest[6] = (digest[6]! & 0x0f) | 0x40;
+  digest[8] = (digest[8]! & 0x3f) | 0x80;
+  const hex = digest.subarray(0, 16).toString("hex");
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20, 32)}`;
+}
 
 /** General voting cookies are server-issued UUIDs, never arbitrary record tokens. */
-export function resolveVoterCookie(existing: string | undefined): {
+export function resolveVoterCookie(
+  existing: string | undefined,
+  submissionId?: string,
+): {
   voterId: string;
   isNew: boolean;
 } {
-  if (
-    existing &&
-    /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(existing)
-  ) {
+  if (existing && UUID_V4_PATTERN.test(existing)) {
     return { voterId: existing, isNew: false };
+  }
+  if (submissionId && UUID_V4_PATTERN.test(submissionId)) {
+    return { voterId: deriveInitialVoterId(submissionId.toLowerCase()), isNew: true };
   }
   return { voterId: crypto.randomUUID(), isNew: true };
 }

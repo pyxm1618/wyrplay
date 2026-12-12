@@ -8,9 +8,12 @@ import { assertAllowedRelativeCallback } from "@/platform/auth/callback-url";
 import { extractTrustedClientIp } from "@/platform/auth/client-ip";
 import { env } from "@/platform/config/env";
 import { db } from "@/platform/database/application-database";
+import { readBoundedJson } from "@/platform/security/bounded-request-body";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+
+const MAX_MAGIC_LINK_CONFIRM_BODY_BYTES = 16 * 1024;
 
 const requestSchema = z.object({
   token: z.string().min(32).max(2048),
@@ -34,7 +37,11 @@ export async function POST(request: Request): Promise<Response> {
     return Response.json({ error: "invalid_content_type" }, { status: 415 });
   }
 
-  const parsed = requestSchema.safeParse(await request.json().catch(() => null));
+  const body = await readBoundedJson(request, MAX_MAGIC_LINK_CONFIRM_BODY_BYTES);
+  if (!body.ok) {
+    return body.response;
+  }
+  const parsed = requestSchema.safeParse(body.value);
   if (!parsed.success) {
     return Response.json({ error: "invalid_request" }, { status: 400 });
   }
@@ -46,6 +53,12 @@ export async function POST(request: Request): Promise<Response> {
   }
 
   const clientIp = extractTrustedClientIp(request.headers, env.appEnv);
+  if (env.appEnv !== "local" && env.appEnv !== "test" && clientIp === "unknown") {
+    return Response.json(
+      { error: "client_ip_unavailable" },
+      { status: 503, headers: { "cache-control": "no-store" } },
+    );
+  }
   try {
     await limiter.consume({
       scope: "magic-link-confirm-token",
