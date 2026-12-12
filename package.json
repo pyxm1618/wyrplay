@@ -32,7 +32,7 @@
     "verify:commerce": "bun scripts/verify-commerce.ts",
     "verify:credits": "bun scripts/verify-credits.ts",
     "verify:credit-races": "bun scripts/verify-credit-races.ts",
-    "verify:supply-chain": "bun install --frozen-lockfile --lockfile-only && bun audit --registry https://registry.npmjs.org --audit-level=high --ignore=GHSA-vfj7-8cjw-p6xm --ignore=GHSA-cjq9-62q9-8jv4",
+    "verify:supply-chain": "bun install --frozen-lockfile --lockfile-only && bun audit --registry https://registry.npmjs.org --audit-level=high --ignore=GHSA-vfj7-8cjw-p6xm",
     "verify:release": "bun scripts/verify-release.ts",
     "verify": "bun run format:check && bun run lint && bun run typecheck && bun run test:unit && bun run test:integration && bun run test:contract && bun run test:browser && bun run db:verify && bun run test:build-matrix && bun run verify:architecture && bun run verify:secrets && bun run verify:seo && bun run verify:i18n && bun run verify:security && bun run verify:subscription && bun run verify:commerce && bun run verify:credits && bun run verify:supply-chain && bun run verify:release && bun run verify:performance",
     "build:cloudflare": "opennextjs-cloudflare build && bun scripts/package-cloudflare-csp.ts",
@@ -46,7 +46,7 @@
     "@waffo/pancake-ts": "0.18.0",
     "better-auth": "1.7.15",
     "drizzle-orm": "0.45.2",
-    "next": "16.4.1",
+    "next": "16.4.5",
     "pdf-lib": "1.17.1",
     "postgres": "3.4.9",
     "qrcode": "1.5.4",
@@ -67,7 +67,7 @@
     "@types/react-dom": "19.2.3",
     "drizzle-kit": "0.31.10",
     "eslint": "9.39.1",
-    "eslint-config-next": "16.4.1",
+    "eslint-config-next": "16.4.5",
     "prettier": "3.7.4",
     "tailwindcss": "4.3.3",
     "typescript": "5.9.3",
@@ -86,6 +86,8 @@
     "body-parser": "2.4.0",
     "zod": "4.6.6",
     "@dotenvx/dotenvx>undici": "6.29.1",
-    "miniflare>undici": "7.30.1"
+    "miniflare>undici": "7.30.1",
+    "cross-spawn": "7.1.1",
+    "ws": "8.23.0"
   }
 }
