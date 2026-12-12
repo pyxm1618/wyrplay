@@ -101,6 +101,27 @@ const BADGES: readonly Badge[] = [
     height: 48,
     style: { width: "150px", height: "auto" },
   },
+  {
+    href: "https://launchkiwi.com/p/wyr-play",
+    src: "https://launchkiwi.com/badge-light.svg",
+    alt: "Featured on LaunchKiwi",
+    width: 198,
+    height: 62,
+  },
+  {
+    href: "https://saascubes.com",
+    src: "https://saascubes.com/images/badges/badge-light.png",
+    alt: "Listed on SaaS Cubes",
+    width: 175,
+    height: 54,
+  },
+  {
+    href: "https://launchbuck.com/p/wyrplay",
+    src: "https://launchbuck.com/badges/card-light.png",
+    alt: "WYRPlay — Featured on LaunchBuck",
+    width: 190,
+    height: 58,
+  },
 ] as const;
 
 function BadgeGroup({ clone }: Readonly<{ clone: boolean }>) {
