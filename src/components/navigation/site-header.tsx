@@ -2,7 +2,7 @@
 
 import { DocumentBoundaryLink as Link } from "@/components/navigation/document-boundary-link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { SiteBrand } from "./site-brand";
 
@@ -45,6 +45,7 @@ function SiteHeaderContent({
 }>) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [prevPathname, setPrevPathname] = useState(pathname);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
 
   if (prevPathname !== pathname) {
     setPrevPathname(pathname);
@@ -58,7 +59,10 @@ function SiteHeaderContent({
       data-site-header
       className="sticky top-0 z-40 border-b border-border bg-background/95 text-foreground backdrop-blur-md print:hidden"
       onKeyDown={(event) => {
-        if (event.key === "Escape") setMobileMenuOpen(false);
+        if (event.key === "Escape" && mobileMenuOpen) {
+          setMobileMenuOpen(false);
+          menuButtonRef.current?.focus();
+        }
       }}
     >
       {pathname === homeHref ? (
@@ -140,6 +144,7 @@ function SiteHeaderContent({
             {navigationConfig.header.primaryCta.label}
           </Link>
           <button
+            ref={menuButtonRef}
             type="button"
             aria-controls="site-mobile-navigation"
             aria-expanded={mobileMenuOpen}

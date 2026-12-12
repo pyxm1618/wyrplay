@@ -7,6 +7,17 @@ import {
   type SavedQuestionCommand,
 } from "../domain/saved-questions";
 
+class SavedQuestionsHttpError extends Error {
+  readonly status: number;
+  readonly code: string | undefined;
+
+  constructor(status: number, message: string, code?: string) {
+    super(message);
+    this.status = status;
+    this.code = code;
+  }
+}
+
 async function serverSavedIds(command?: SavedQuestionCommand) {
   const response = await fetch(
     "/api/account/saved-questions",
@@ -20,8 +31,17 @@ async function serverSavedIds(command?: SavedQuestionCommand) {
       : { cache: "no-store" },
   );
   if (!command && response.status === 401) return null;
-  if (!response.ok)
-    throw new Error(`Saved questions request failed (${response.status}). Please try again.`);
+  if (!response.ok) {
+    const payload = (await response.json().catch(() => null)) as { error?: unknown } | null;
+    const code = typeof payload?.error === "string" ? payload.error : undefined;
+    const friendly =
+      code === "question_unavailable"
+        ? "This question is no longer available to save."
+        : code === "saved_question_limit_exceeded"
+          ? "You have reached the maximum number of saved questions."
+          : `Saved questions request failed (${response.status}). Please try again.`;
+    throw new SavedQuestionsHttpError(response.status, friendly, code);
+  }
   const result: unknown = await response.json();
   if (!result || typeof result !== "object" || !("ids" in result))
     throw new Error("Invalid saved questions response.");
@@ -52,6 +72,7 @@ export function useSavedQuestions(authEnabled = true) {
   const [savedIds, setSavedIds] = useState<string[] | null>(null);
   const [notice, setNotice] = useState("");
   const authenticated = useRef(false);
+  const failedImportSignature = useRef<string | null>(null);
   const queue = useRef(Promise.resolve());
   const active = useRef(true);
   const refresh = useCallback(async () => {
@@ -72,12 +93,27 @@ export function useSavedQuestions(authEnabled = true) {
       try {
         const local = localIds();
         if (local.length) {
-          ids = (await serverSavedIds({ action: "import", ids: local })) ?? remote;
-          const acknowledged = new Set(local);
-          const remaining = localIds().filter((id) => !acknowledged.has(id));
-          localStorage.setItem(savedQuestionsKey, JSON.stringify(remaining));
+          const signature = JSON.stringify(local);
+          if (failedImportSignature.current !== signature) {
+            ids = (await serverSavedIds({ action: "import", ids: local })) ?? remote;
+            failedImportSignature.current = null;
+            try {
+              const acknowledged = new Set(local);
+              const remaining = localIds().filter((id) => !acknowledged.has(id));
+              localStorage.setItem(savedQuestionsKey, JSON.stringify(remaining));
+            } catch {
+              // Server import succeeded; ignore local cleanup failure.
+            }
+          }
         }
-      } catch {
+      } catch (error) {
+        if (error instanceof SavedQuestionsHttpError && error.status === 400) {
+          try {
+            failedImportSignature.current = JSON.stringify(localIds());
+          } catch {
+            // Keep stored data untouched.
+          }
+        }
         importNotice =
           "Browser favorites could not be imported. Your stored data has not been changed. Account favorites remain available; retry by reloading.";
       }

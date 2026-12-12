@@ -54,6 +54,7 @@ export const legalConfig = {
     {
       name: "Waffo",
       purpose: "Payment, subscription, and refund processing for WYRPlay subscriptions",
+      privacyUrl: "https://www.waffo.ai/privacy",
     },
   ],
   paymentModel: "none",
@@ -162,7 +163,7 @@ export const legalConfig = {
         heading: "Gameplay, Voting, and Anonymous Identifiers",
         paragraphs: [
           "WYRPlay records question interactions, A-or-B votes, timestamps, aggregate vote counts, and similar gameplay data necessary to deliver the service.",
-          "On general-audience portions of WYRPlay, anonymous voting may use a first-party HttpOnly cookie to associate a browser with a vote, preserve vote integrity, and reduce duplicate or abusive submissions. Questions that can appear in the Kids collection use a separate privacy mode: WYRPlay does not create or read the persistent voter cookie for those votes, and the server stores each vote with a one-time record token that is not reused to recognize a person or browser over time.",
+          "On general-audience portions of WYRPlay, anonymous voting uses a first-party HttpOnly cookie named wyr_vid (valid for 1 year and set only when submitting a general-audience vote) to associate a browser with a vote, preserve vote integrity, and reduce duplicate or abusive submissions. Questions that can appear in the Kids collection use a separate privacy mode: WYRPlay does not create or read the persistent wyr_vid voter cookie for those votes, and the server stores each vote with a one-time record token that is not reused to recognize a person or browser over time.",
         ],
       },
       {
@@ -207,14 +208,14 @@ export const legalConfig = {
         paragraphs: [
           "We disclose information to third-party service providers performing essential functions on our behalf, including hosting, transactional email delivery (Resend), security and anti-abuse verification (Cloudflare Turnstile), payment and subscription processing (Waffo), site measurement and interaction analytics (Google Analytics 4 and Microsoft Clarity), and advertising delivery and measurement (Google AdSense, when advertising is enabled on eligible pages). Service providers receive only the data reasonably needed to perform their services.",
           "We may disclose information where required by law, to respond to valid legal process, or when reasonably necessary to protect the safety, security, and integrity of WYRPlay, its users, or the public.",
-          "WYRPlay does not sell personal information for money. WYRPlay may use Google AdSense on eligible WYRPlay pages, including the Kids collection under child-directed age treatment. Personalized advertising and remarketing are not used for Kids. Google and its advertising partners may process the information described in this notice for advertising delivery and measurement, with personalization subject to applicable consent and privacy requirements.",
+          "WYRPlay does not sell personal information for money. WYRPlay may use Google AdSense on eligible general-audience pages of the service. WYRPlay does not serve Google AdSense advertising on the Kids collection; personalized advertising and remarketing are not used for Kids. Google and its advertising partners may process the information described in this notice for advertising delivery and measurement on eligible pages, with personalization subject to applicable consent and privacy requirements.",
         ],
       },
       {
         heading: "Children's Privacy",
         paragraphs: [
           "The WYRPlay Kids collection is specifically designed for children, families, and educators. WYRPlay treats that area as a child-directed portion of the service for privacy-design purposes.",
-          "WYRPlay strictly prohibits children under 13 from creating accounts, submitting personal information, or purchasing subscriptions. We do not use personal information from children under 13 for behavioral advertising or profiling. The Kids collection may serve Google AdSense advertising subject to child-directed age treatment; personalized advertising and remarketing are not used for Kids.",
+          "WYRPlay strictly prohibits children under 13 from creating accounts, submitting personal information, or purchasing subscriptions. We do not use personal information from children under 13 for behavioral advertising or profiling. WYRPlay does not serve Google AdSense advertising on the Kids collection; personalized advertising and remarketing are not used for Kids.",
           "For voting on questions in the Kids collection, WYRPlay does not create or read the persistent voter cookie. Each stored Kids vote receives a server-generated one-time record token that is not returned to the browser and is not reused to recognize the same child or browser over time. Legacy Kids vote records were sanitized by replacing former reusable voter identifiers with one-time record tokens while preserving aggregate A/B counts.",
           "WYRPlay does not use Kids voting data for behavioral advertising or profiling. Kids voting data is used only for aggregate results, service operation, security, and abuse prevention.",
         ],

@@ -9,18 +9,32 @@ import { FinderIcon } from "./icon";
 function QuestionVoteSummary({
   stats,
   error,
+  loading,
+  retrying,
   onRetry,
 }: {
   stats?: VoteStats | undefined;
   error?: string | undefined;
+  loading?: boolean | undefined;
+  retrying?: boolean | undefined;
   onRetry: () => void;
 }) {
   return (
     <p className="question-stats">
       <img src="/finder/assets/people.png" alt="" />
-      {error ? (
-        <button className="stats-retry" title={error} onClick={onRetry}>
-          Stats unavailable · Retry
+      {retrying ? (
+        <button type="button" className="stats-retry" disabled>
+          Retrying…
+        </button>
+      ) : error ? (
+        <button
+          type="button"
+          className="stats-retry"
+          title={error}
+          disabled={loading}
+          onClick={onRetry}
+        >
+          {loading ? "Retrying…" : "Stats unavailable · Retry"}
         </button>
       ) : stats ? (
         stats.total === 0 ? (
@@ -46,6 +60,8 @@ export function FinderQuestionCard({
   onSave,
   stats,
   statsError,
+  statsLoading,
+  statsRetrying,
   onRetryStats,
 }: {
   readonly question: Question;
@@ -58,6 +74,8 @@ export function FinderQuestionCard({
   readonly onSave: () => void;
   readonly stats: VoteStats | undefined;
   readonly statsError: string | undefined;
+  readonly statsLoading?: boolean | undefined;
+  readonly statsRetrying?: boolean | undefined;
   readonly onRetryStats: () => void;
 }) {
   const tags = [
@@ -85,7 +103,13 @@ export function FinderQuestionCard({
             </span>
           ))}
         </div>
-        <QuestionVoteSummary stats={stats} error={statsError} onRetry={onRetryStats} />
+        <QuestionVoteSummary
+          stats={stats}
+          error={statsError}
+          loading={statsLoading}
+          retrying={statsRetrying}
+          onRetry={onRetryStats}
+        />
       </div>
       {hasQuestionVisual(question.id) ? (
         <QuestionVisual
@@ -105,6 +129,7 @@ export function FinderQuestionCard({
         />
       )}
       <button
+        type="button"
         className={`bookmark icon-button ${saved ? "saved" : ""}`}
         aria-label={`${saved ? "Unsave" : "Save"} question ${number}`}
         aria-pressed={saved}
@@ -114,6 +139,7 @@ export function FinderQuestionCard({
         <FinderIcon name="bookmark" size={16} />
       </button>
       <button
+        type="button"
         className="select-button black"
         aria-pressed={selected}
         aria-label={`${selected ? "Unselect" : "Select"} question ${number}`}

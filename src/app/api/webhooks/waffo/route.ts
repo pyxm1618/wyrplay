@@ -7,9 +7,12 @@ import { processProviderEvent } from "@/platform/commerce/application/process-pr
 import { payloadHash } from "@/platform/commerce/application/webhook-retention";
 import { getCommerceRuntime } from "@/platform/commerce/commerce-runtime";
 import { paymentWebhookInbox } from "@/platform/database/commerce-schema";
+import { readBoundedBytes } from "@/platform/security/bounded-request-body";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+
+const MAX_WAFFO_WEBHOOK_BODY_BYTES = 256 * 1024;
 
 export async function POST(request: Request): Promise<Response> {
   const commerce = await getCommerceRuntime();
@@ -17,7 +20,9 @@ export async function POST(request: Request): Promise<Response> {
 
   const signature = request.headers.get("x-waffo-signature");
   if (!signature) return Response.json({ error: "missing_signature" }, { status: 400 });
-  const rawBody = new Uint8Array(await request.arrayBuffer());
+  const bounded = await readBoundedBytes(request, MAX_WAFFO_WEBHOOK_BODY_BYTES);
+  if (!bounded.ok) return bounded.response;
+  const rawBody = bounded.bytes;
 
   const ingested = await ingestProviderWebhook({
     database: commerce.database,

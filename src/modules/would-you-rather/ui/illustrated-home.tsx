@@ -1,7 +1,7 @@
 "use client";
 import Image from "next/image";
 import { DocumentBoundaryLink as Link } from "@/components/navigation/document-boundary-link";
-import { useEffect, type ReactNode, type CSSProperties } from "react";
+import { useCallback, useEffect, type ReactNode, type CSSProperties } from "react";
 import { FEATURED_COLLECTIONS } from "../data/collections";
 import type { Question } from "../types";
 import { hasQuestionVisual } from "../data/question-visuals";
@@ -92,7 +92,7 @@ const occasions = [
     art: "road-trips",
     description: "Longer journeys",
     crop: [481, 1947, 29, 30],
-    href: "/find-questions",
+    href: "/find-questions?occasion=road-trip",
   },
   {
     title: "Dates",
@@ -187,18 +187,27 @@ export function IllustratedHome({
     leaderboard && leaderboard.status === "ready"
       ? rankLeaderboard(leaderboard.snapshot.entries, "all").slice(0, 3)
       : [];
-  const play = (id: string, question?: Question) => {
-    onPlayQuestion(id, question);
-    const focusArena = () => {
-      const arenaEl = document.getElementById("play");
-      if (arenaEl) {
-        arenaEl.scrollIntoView({ behavior: "smooth", block: "start" });
-        arenaEl.focus({ preventScroll: true });
-      }
-    };
-    focusArena();
-    requestAnimationFrame(focusArena);
-  };
+  const play = useCallback(
+    (id: string, question?: Question) => {
+      onPlayQuestion(id, question);
+      const focusArena = () => {
+        const arenaEl = document.getElementById("play");
+        if (arenaEl) {
+          const prefersReducedMotion = window.matchMedia(
+            "(prefers-reduced-motion: reduce)",
+          ).matches;
+          arenaEl.scrollIntoView({
+            behavior: prefersReducedMotion ? "auto" : "smooth",
+            block: "start",
+          });
+          arenaEl.focus({ preventScroll: true });
+        }
+      };
+      focusArena();
+      requestAnimationFrame(focusArena);
+    },
+    [onPlayQuestion],
+  );
 
   useEffect(() => {
     const handler = (event: Event) => {
@@ -209,7 +218,7 @@ export function IllustratedHome({
     };
     window.addEventListener("wyr:play-question", handler);
     return () => window.removeEventListener("wyr:play-question", handler);
-  }, []);
+  }, [play]);
 
   return (
     <>

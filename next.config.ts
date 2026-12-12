@@ -123,6 +123,7 @@ const nextConfig: NextConfig = {
         "/api/auth/:path*",
         "/api/commerce/:path*",
         "/api/webhooks/:path*",
+        "/api/wyr/:path*",
         "/api/cron/:path*",
         "/api/internal/:path*",
         "/api/health/:path*",

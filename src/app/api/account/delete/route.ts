@@ -2,9 +2,12 @@ import { getAccountDeletionService } from "@/platform/accounts/account-deletion-
 import { requireAccountContext } from "@/platform/auth/account-context";
 import { assertFreshSession } from "@/platform/auth/session";
 import { env } from "@/platform/config/env";
+import { readBoundedBytes } from "@/platform/security/bounded-request-body";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+
+const MAX_ACCOUNT_DELETE_BODY_BYTES = 16 * 1024;
 
 export async function POST(request: Request): Promise<Response> {
   const accountDeletionService = getAccountDeletionService();
@@ -24,7 +27,17 @@ export async function POST(request: Request): Promise<Response> {
   const context = await requireAccountContext(request.headers);
   assertFreshSession({ authenticatedAt: new Date(context.session.createdAt) }, new Date());
 
-  const form = await request.formData();
+  const bounded = await readBoundedBytes(request, MAX_ACCOUNT_DELETE_BODY_BYTES);
+  if (!bounded.ok) return bounded.response;
+
+  let form: FormData;
+  try {
+    form = await new Response(bounded.bytes.slice(), {
+      headers: { "content-type": request.headers.get("content-type") ?? "" },
+    }).formData();
+  } catch {
+    return Response.json({ error: "invalid_request" }, { status: 400 });
+  }
   if (form.get("confirmation") !== "DELETE") {
     return Response.json({ error: "confirmation_required" }, { status: 400 });
   }

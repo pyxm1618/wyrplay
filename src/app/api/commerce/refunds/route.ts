@@ -10,9 +10,12 @@ import { enqueueRefundRequest } from "@/platform/commerce/application/commerce-c
 import { getCommerceRuntime } from "@/platform/commerce/commerce-runtime";
 import { parseDisplayAmount } from "@/platform/commerce/domain/money";
 import { env } from "@/platform/config/env";
+import { readBoundedJson } from "@/platform/security/bounded-request-body";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+
+const MAX_REFUND_BODY_BYTES = 32 * 1024;
 
 const bodySchema = z.object({
   paymentId: z.uuid(),
@@ -37,7 +40,9 @@ export async function POST(request: Request): Promise<Response> {
       return Response.json({ error: "fresh_authentication_required" }, { status: 403 });
     throw error;
   }
-  const parsed = bodySchema.safeParse(await request.json().catch(() => null));
+  const body = await readBoundedJson(request, MAX_REFUND_BODY_BYTES);
+  if (!body.ok) return body.response;
+  const parsed = bodySchema.safeParse(body.value);
   if (!parsed.success) return Response.json({ error: "invalid_request" }, { status: 400 });
   const commerce = await getCommerceRuntime();
   if (!commerce) return new Response("Not Found", { status: 404 });

@@ -140,6 +140,30 @@ export function validateQuestion(raw: unknown): ValidationResult {
     errors.push(`[${q.id ?? "unknown"}]: Invalid reviewStatus '${q.reviewStatus}'`);
   }
 
+  if (q.moods !== undefined) {
+    if (!Array.isArray(q.moods)) {
+      errors.push(`[${q.id ?? "unknown"}]: 'moods' must be an array`);
+    } else {
+      for (const mood of q.moods) {
+        if (typeof mood !== "string" || mood.trim() === "") {
+          errors.push(`[${q.id ?? "unknown"}]: Invalid mood '${String(mood)}'`);
+        }
+      }
+    }
+  }
+
+  if (q.scenarios !== undefined) {
+    if (!Array.isArray(q.scenarios)) {
+      errors.push(`[${q.id ?? "unknown"}]: 'scenarios' must be an array`);
+    } else {
+      for (const scenario of q.scenarios) {
+        if (typeof scenario !== "string" || scenario.trim() === "") {
+          errors.push(`[${q.id ?? "unknown"}]: Invalid scenario '${String(scenario)}'`);
+        }
+      }
+    }
+  }
+
   return {
     valid: errors.length === 0,
     errors,

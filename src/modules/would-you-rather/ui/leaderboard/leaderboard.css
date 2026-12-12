@@ -1,3 +1,5 @@
+@import "../play/art.css";
+
 /* Fonts: only the faces used by this page. Original TTF assets remain available. */
 @font-face {
   font-family: LeaderboardChewy;
@@ -984,7 +986,8 @@
 .leaderboard-vote-dialog .play-heading {
   margin: 0 auto 20px;
 }
-.leaderboard-vote-dialog .play-heading h1 {
+.leaderboard-vote-dialog .play-heading h1,
+.leaderboard-vote-dialog .play-heading h2 {
   font:
     400 clamp(32px, 5vw, 58px)/1.1 LeaderboardChewy,
     sans-serif;
@@ -1025,13 +1028,63 @@
   line-height: 56px;
 }
 .leaderboard-vote-dialog .choose-option {
+  margin-top: auto;
+  width: 100%;
+  border: 0;
+  border-radius: 40px;
+  padding: 14px 20px;
   cursor: pointer;
+  color: #ffffff;
   background: #c9411b;
   font-size: 17px !important;
+  font-weight: 700;
   min-height: 44px;
+  transition:
+    background-color 0.2s ease,
+    box-shadow 0.2s ease,
+    opacity 0.2s ease;
+}
+.leaderboard-vote-dialog .choose-option:hover:not(:disabled) {
+  background: #b03614;
 }
 .leaderboard-vote-dialog .choose-b {
   background: #006ac9;
+}
+.leaderboard-vote-dialog .choose-b:hover:not(:disabled) {
+  background: #0058a8;
+}
+.leaderboard-vote-dialog .choose-option[aria-pressed="true"] {
+  box-shadow: 0 0 0 4px #061324;
+}
+.leaderboard-vote-dialog .choose-option:disabled {
+  opacity: 0.65;
+  cursor: default;
+}
+.leaderboard-vote-dialog .play-vote-result {
+  font-size: 15px;
+  font-weight: 600;
+  color: #061324;
+  margin: 10px 0 0;
+}
+.leaderboard-vote-dialog .play-error {
+  margin: 12px auto 0;
+  text-align: center;
+  max-width: 100%;
+  background: #fff0e8;
+  color: #8f1d1d;
+  border: 1px solid #f5c2b8;
+  padding: 12px 16px;
+  border-radius: 15px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.leaderboard-vote-dialog .play-error button {
+  font-weight: 700;
+  text-decoration: underline;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
 }
 .leaderboard-vote-dialog .vote-navigation {
   display: flex;
@@ -1079,11 +1132,14 @@
   }
   .leaderboard-vote-dialog .or-disc {
     font-family: LeaderboardChewy, sans-serif;
-    top: 50%;
+    position: static;
+    transform: rotate(-7deg);
+    margin: -14px auto;
     width: 40px;
     height: 40px;
     font-size: 20px;
     line-height: 40px;
+    z-index: 2;
   }
   .leaderboard-vote-dialog .play-heading p {
     font-size: 16px;
@@ -1117,5 +1173,15 @@
   .leaderboard-page .page-shell {
     width: min(calc(100% - 2 * var(--site-wide-gutter)), var(--site-wide-max));
     padding-inline: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .leaderboard-page,
+  .leaderboard-page * {
+    scroll-behavior: auto;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }

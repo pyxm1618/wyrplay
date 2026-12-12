@@ -42,16 +42,29 @@ if (
 }
 const runtimeHashes = runtimePayload.all as string[];
 
+const SCRIPT_TAG_PATTERN = /<script([^>]*)>([\s\S]*?)<\/script>/gi;
+const SRC_ATTR_PATTERN = /(?:^|\s)src\s*=/i;
+const JSON_LD_TYPE_PATTERN =
+  /(?:^|\s)type\s*=\s*(?:"application\/ld\+json"|'application\/ld\+json'|application\/ld\+json(?=\s|$))/i;
+
+function isExecutableInlineScript(attrs: string): boolean {
+  if (SRC_ATTR_PATTERN.test(attrs)) return false;
+  if (JSON_LD_TYPE_PATTERN.test(attrs)) return false;
+  return true;
+}
+
 const htmlFiles = scanHtmlFiles(appServerDir);
 const foundHashes = new Set<string>();
 const hashToFiles = new Map<string, string[]>();
 
 for (const file of htmlFiles) {
   const html = fs.readFileSync(file, "utf8");
-  const inlines = [...html.matchAll(/<script(?![^>]*src=)[^>]*>([\s\S]*?)<\/script>/gi)];
+  const inlines = [...html.matchAll(SCRIPT_TAG_PATTERN)];
 
   for (const match of inlines) {
-    const content = match[1];
+    const attrs = match[1] ?? "";
+    if (!isExecutableInlineScript(attrs)) continue;
+    const content = match[2];
     if (typeof content !== "string" || content.trim().length === 0) continue;
     const hash = crypto.createHash("sha256").update(content).digest("base64");
     foundHashes.add(hash);

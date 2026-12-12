@@ -3,9 +3,17 @@ import { describe, expect, it } from "vitest";
 import rawQuestionsJson from "../../../content/question-bank/questions.json";
 
 import {
+  adaptRawQuestion,
   getHomepageQuestions,
   getPlayableQuestions,
   getPlayableQuestionsByCollection,
+  getQuestionsByAgeBand,
+  getQuestionsByDifficulty,
+  getQuestionsByMood,
+  getQuestionsByPrimaryCollection,
+  getQuestionsByRelationship,
+  getQuestionsByScenario,
+  hasQuestionVisual,
   QUESTIONS_DATABASE,
   validateQuestion,
   validateQuestionDatabase,
@@ -83,6 +91,21 @@ describe("Would You Rather Question Data Contract", () => {
 
     const homepagePlayable = getHomepageQuestions(50, QUESTIONS_DATABASE);
     expect(homepagePlayable).toHaveLength(50);
+    expect(new Set(homepagePlayable.map((q) => q.id)).size).toBe(50);
+    expect(homepagePlayable.every((q) => q.reviewStatus === "approved")).toBe(true);
+    expect(hasQuestionVisual(homepagePlayable[0]!.id)).toBe(true);
+
+    const first12 = getHomepageQuestions(12, QUESTIONS_DATABASE);
+    expect(first12).toHaveLength(12);
+    expect(first12.map((q) => q.id)).toEqual(
+      getHomepageQuestions(12, QUESTIONS_DATABASE).map((q) => q.id),
+    );
+    const distinctCollections = new Set(first12.map((q) => q.primaryCollection).filter(Boolean));
+    expect(distinctCollections.size).toBeGreaterThanOrEqual(8);
+    expect(distinctCollections.has("friends")).toBe(true);
+    expect(distinctCollections.has("couples")).toBe(true);
+    expect(distinctCollections.has("teens")).toBe(true);
+    expect(distinctCollections.has("adults")).toBe(true);
 
     const kidsPlayable = getPlayableQuestionsByCollection("kids", QUESTIONS_DATABASE);
     expect(kidsPlayable.length).toBeGreaterThan(0);
@@ -125,5 +148,103 @@ describe("Would You Rather Question Data Contract", () => {
     const res = validateQuestion(invalidAge);
     expect(res.valid).toBe(false);
     expect(res.errors[0]).toContain("Invalid ageGroup 'invalid-age'");
+  });
+
+  it("maps tri-state safety flags to suitable, unsuitable, or unreviewed without false downgrades", () => {
+    const adaptedMissingSafety = adaptRawQuestion({
+      id: "wyr-999001",
+      question: "Would you rather explore space or the deep ocean?",
+      optionA: "Explore space",
+      optionB: "Explore the deep ocean",
+      reviewStatus: "unreviewed",
+      moods: ["imaginative", "light"],
+      scenarios: ["general"],
+    });
+
+    expect(adaptedMissingSafety.suitability).toEqual({
+      kids: "unreviewed",
+      family: "unreviewed",
+      classroom: "unreviewed",
+      workplace: "unreviewed",
+    });
+    expect(adaptedMissingSafety.moods).toEqual(["imaginative", "light"]);
+    expect(adaptedMissingSafety.scenarios).toEqual(["general"]);
+    expect(adaptedMissingSafety.tones).toEqual([]);
+    expect(adaptedMissingSafety.occasions).toEqual([]);
+    expect(adaptedMissingSafety.tags).toEqual(["imaginative", "light", "general"]);
+    expect(validateQuestion(adaptedMissingSafety).valid).toBe(true);
+
+    const adaptedMixedSafety = adaptRawQuestion({
+      id: "wyr-999002",
+      question: "Would you rather have a pet dragon or a pet phoenix?",
+      optionA: "Pet dragon",
+      optionB: "Pet phoenix",
+      reviewStatus: "approved",
+      safety: { kidsSafe: true, familySafe: false, classroomSafe: undefined },
+    });
+
+    expect(adaptedMixedSafety.suitability).toEqual({
+      kids: "suitable",
+      family: "unsuitable",
+      classroom: "unreviewed",
+      workplace: "unreviewed",
+    });
+  });
+
+  it("defaults public query helpers to approved questions unless includeUnreviewed is requested", () => {
+    const approved = {
+      ...QUESTIONS_DATABASE[0]!,
+      id: "wyr-999101",
+      reviewStatus: "approved" as const,
+      primaryCollection: "kids",
+      ageBands: ["7-9"],
+      relationships: ["friends"] as const,
+      scenarios: ["general", "party"],
+      moods: ["imaginative", "funny"],
+      difficulty: "easy" as const,
+    };
+    const unreviewed = {
+      ...approved,
+      id: "wyr-999102",
+      reviewStatus: "unreviewed" as const,
+    };
+    const retired = {
+      ...approved,
+      id: "wyr-999103",
+      reviewStatus: "retired" as const,
+    };
+    const sample = [approved, unreviewed, retired];
+
+    expect(getQuestionsByPrimaryCollection("kids", { questions: sample }).map((q) => q.id)).toEqual(
+      ["wyr-999101"],
+    );
+    expect(getQuestionsByAgeBand("7-9", { questions: sample }).map((q) => q.id)).toEqual([
+      "wyr-999101",
+    ]);
+    expect(getQuestionsByRelationship("friends", { questions: sample }).map((q) => q.id)).toEqual([
+      "wyr-999101",
+    ]);
+    expect(getQuestionsByScenario("general", { questions: sample }).map((q) => q.id)).toEqual([
+      "wyr-999101",
+    ]);
+    expect(getQuestionsByMood("imaginative", { questions: sample }).map((q) => q.id)).toEqual([
+      "wyr-999101",
+    ]);
+    expect(getQuestionsByDifficulty("easy", { questions: sample }).map((q) => q.id)).toEqual([
+      "wyr-999101",
+    ]);
+
+    expect(
+      getQuestionsByPrimaryCollection("kids", {
+        questions: sample,
+        includeUnreviewed: true,
+      }).map((q) => q.id),
+    ).toEqual(["wyr-999101", "wyr-999102", "wyr-999103"]);
+    expect(
+      getQuestionsByMood("imaginative", {
+        questions: sample,
+        includeUnreviewed: true,
+      }).map((q) => q.id),
+    ).toEqual(["wyr-999101", "wyr-999102", "wyr-999103"]);
   });
 });

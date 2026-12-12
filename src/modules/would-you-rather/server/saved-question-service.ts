@@ -1,3 +1,5 @@
+import "server-only";
+
 import { and, asc, eq } from "drizzle-orm";
 import {
   lockAccountSubject,
@@ -11,6 +13,10 @@ import { savedQuestionCommand, type SavedQuestionCommand } from "../domain/saved
 export const MAX_SAVED_QUESTIONS = 500;
 export class SavedQuestionValidationError extends Error {}
 
+const APPROVED_QUESTION_IDS: ReadonlySet<string> = new Set(
+  QUESTIONS_DATABASE.filter((q) => q.reviewStatus === "approved").map((q) => q.id),
+);
+
 export async function listSavedQuestions(
   database: DatabaseClient | DatabaseTransaction,
   userId: string,
@@ -22,6 +28,7 @@ export async function listSavedQuestions(
     .orderBy(asc(savedQuestions.savedAt), asc(savedQuestions.questionId));
   return rows.map((row) => row.id);
 }
+
 export async function changeSavedQuestions(
   database: DatabaseClient,
   account: { userId: string; subjectId: string },
@@ -41,24 +48,37 @@ export async function changeSavedQuestions(
             eq(savedQuestions.questionId, validated.id),
           ),
         );
-    } else {
-      const ids = validated.action === "save" ? [validated.id] : [...new Set(validated.ids)];
-      if (
-        ids.some(
-          (id) => !QUESTIONS_DATABASE.some((q) => q.id === id && q.reviewStatus === "approved"),
-        )
-      ) {
+    } else if (validated.action === "save") {
+      if (!APPROVED_QUESTION_IDS.has(validated.id)) {
         throw new SavedQuestionValidationError("question_unavailable");
       }
       const existing = await listSavedQuestions(transaction, account.userId);
-      if (new Set([...existing, ...ids]).size > MAX_SAVED_QUESTIONS) {
+      if (new Set([...existing, validated.id]).size > MAX_SAVED_QUESTIONS) {
         throw new SavedQuestionValidationError("saved_question_limit_exceeded");
       }
-      if (ids.length)
+      await transaction
+        .insert(savedQuestions)
+        .values([{ userId: account.userId, questionId: validated.id }])
+        .onConflictDoNothing();
+    } else {
+      // import: 严格原子校验，绝不静默过滤不可用 ID 或静默截断超出容量的收藏，
+      // 防止客户端清理 localStorage 时造成静默数据丢失。
+      const uniqueIds = [...new Set(validated.ids)];
+      if (uniqueIds.some((id) => !APPROVED_QUESTION_IDS.has(id))) {
+        throw new SavedQuestionValidationError("question_unavailable");
+      }
+      const existing = await listSavedQuestions(transaction, account.userId);
+      const existingSet = new Set(existing);
+      const newIds = uniqueIds.filter((id) => !existingSet.has(id));
+      if (existingSet.size + newIds.length > MAX_SAVED_QUESTIONS) {
+        throw new SavedQuestionValidationError("saved_question_limit_exceeded");
+      }
+      if (newIds.length > 0) {
         await transaction
           .insert(savedQuestions)
-          .values(ids.map((questionId) => ({ userId: account.userId, questionId })))
+          .values(newIds.map((questionId) => ({ userId: account.userId, questionId })))
           .onConflictDoNothing();
+      }
     }
     return listSavedQuestions(transaction, account.userId);
   });

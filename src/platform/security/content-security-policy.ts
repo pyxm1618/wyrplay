@@ -45,7 +45,12 @@ export function buildContentSecurityPolicy(input: ContentSecurityPolicyInput): s
         "'self'",
         "https://media.wyrplay.com",
         ...(input.analytics.ga4
-          ? ["https://www.google-analytics.com", "https://region1.google-analytics.com"]
+          ? [
+              "https://www.google-analytics.com",
+              "https://region1.google-analytics.com",
+              "https://*.google-analytics.com",
+              "https://*.analytics.google.com",
+            ]
           : []),
         ...(input.analytics.clarity ? ["https://*.clarity.ms", "https://c.bing.com"] : []),
         ...(input.turnstile ? [turnstileOrigin] : []),
@@ -66,7 +71,13 @@ export function buildContentSecurityPolicy(input: ContentSecurityPolicyInput): s
         "https://assets.bestsky.tools",
         "data:",
         "blob:",
-        ...(input.analytics.ga4 ? ["https://www.google-analytics.com"] : []),
+        ...(input.analytics.ga4
+          ? [
+              "https://www.google-analytics.com",
+              "https://*.google-analytics.com",
+              "https://*.analytics.google.com",
+            ]
+          : []),
         ...(input.analytics.clarity ? ["https://*.clarity.ms", "https://c.bing.com"] : []),
       ];
   const fontSources = ["'self'", "data:", ...(input.adsense ? ["https:"] : [])];

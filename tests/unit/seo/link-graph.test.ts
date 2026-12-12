@@ -19,3 +19,18 @@ it("accepts an internally linked indexable route", () => {
     ),
   ).toEqual({ broken: [], orphans: [] });
 });
+
+it("allows known non-indexable application and auth routes", () => {
+  expect(
+    validateLinkGraph(
+      ["/"],
+      [
+        { from: "/", to: "/play" },
+        { from: "/", to: "/print" },
+        { from: "/", to: "/find-questions" },
+        { from: "/", to: "/leaderboards" },
+        { from: "/", to: "/sign-up" },
+      ],
+    ),
+  ).toEqual({ broken: [], orphans: [] });
+});

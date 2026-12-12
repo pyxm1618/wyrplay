@@ -39,16 +39,30 @@ async function assertLatestSchema(label: string): Promise<void> {
     "credit_reconciliation_incidents",
     "payment_reconciliation_jobs",
     "wyr_votes",
+    "saved_questions",
   ];
   const tables = await database.db.execute(sql<{ table_name: string }>`
     select table_name
     from information_schema.tables
     where table_schema = 'public'
-      and table_name in ('platform_meta','subscriptions','subscription_periods','refunds','commerce_command_jobs','credit_reconciliation_incidents','payment_reconciliation_jobs','wyr_votes')
+      and table_name in ('platform_meta','subscriptions','subscription_periods','refunds','commerce_command_jobs','credit_reconciliation_incidents','payment_reconciliation_jobs','wyr_votes','saved_questions')
   `);
   const actualTables = new Set(tables.map((row) => row.table_name));
   for (const table of requiredTables) {
     if (!actualTables.has(table)) throw new Error(`${label}: missing migrated table ${table}`);
+  }
+
+  const savedQuestionsColumns = await database.db.execute(sql<{ column_name: string }>`
+    select column_name
+    from information_schema.columns
+    where table_schema = 'public'
+      and table_name = 'saved_questions'
+  `);
+  const actualSavedQuestionsColumns = new Set(savedQuestionsColumns.map((row) => row.column_name));
+  for (const col of ["user_id", "question_id", "saved_at"]) {
+    if (!actualSavedQuestionsColumns.has(col)) {
+      throw new Error(`${label}: saved_questions.${col} is missing`);
+    }
   }
 
   const wyrVotesColumns = await database.db.execute(sql<{ column_name: string }>`

@@ -16,7 +16,6 @@ function createNonce(): string {
 
 const dynamicPathPatterns = [
   /^\/$/,
-  /^\/would-you-rather-questions-for-kids$/,
   /^\/leaderboards(?:\/.*)?$/,
   /^\/test-bench(?:\/.*)?$/,
   /^\/account(?:\/.*)?$/,
@@ -63,8 +62,14 @@ function getStaticInlineHashes(): readonly string[] {
     }
   }
 
+  if (isProduction) {
+    console.error(
+      "[proxy] Failed to load runtime CSP hash artifact (.runtime/static-inline-hashes.json); falling back to bundled STATIC_INLINE_HASHES.",
+    );
+  }
+
   // Safe fallback for environments that do not package the runtime artifact.
-  // The normal Vercel production path is the generated JSON above.
+  // The normal Cloudflare production path is the generated JSON above.
   cachedHashes = STATIC_INLINE_HASHES;
   return cachedHashes;
 }
@@ -97,7 +102,7 @@ export function proxy(request: NextRequest) {
   }
   requestHeaders.set("content-security-policy", contentSecurityPolicy);
 
-  if (isProduction && pathname === "/test-bench") {
+  if (isProduction && (pathname === "/test-bench" || pathname.startsWith("/test-bench/"))) {
     const response = new NextResponse(null, { status: 404 });
     response.headers.set("content-security-policy", contentSecurityPolicy);
     return response;

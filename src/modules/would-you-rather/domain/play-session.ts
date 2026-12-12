@@ -4,7 +4,7 @@ import type { FinderCriteria } from "./finder";
 export const finderSessionKey = "wyrplay:finder-session:v1";
 export const savedQuestionsKey = "wyrplay:saved-questions:v1";
 const criteriaSchema = z.object({
-  age: z.enum(["kids", "teens", "adults", "7-9", "10-12"]).optional(),
+  age: z.enum(["kids", "teens", "adults", "4-6", "7-9", "10-12"]).optional(),
   relationship: z.enum(["friends", "family", "couples", "coworkers"]).optional(),
   occasion: z
     .enum([

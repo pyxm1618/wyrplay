@@ -1,6 +1,9 @@
 import { siteConfig } from "@/config/site.config";
 
-const adsenseRoutes = new Set(["/", "/would-you-rather-questions-for-kids"]);
+const adsenseRoutes = new Set(["/"]);
+// Kids remains ad-free until verified TFCD/TFAT bootstrap is explicitly approved,
+// and stays a separate document boundary so ad or analytics context never crosses into Kids.
+const childDirectedBoundaryRoutes = new Set(["/would-you-rather-questions-for-kids"]);
 
 function normalizedOrigin(value: string | undefined): string | undefined {
   return value?.replace(/\/+$/, "");
@@ -8,6 +11,10 @@ function normalizedOrigin(value: string | undefined): string | undefined {
 
 export function isAdSenseRoute(pathname: string): boolean {
   return adsenseRoutes.has(pathname);
+}
+
+export function isDocumentBoundaryRoute(pathname: string): boolean {
+  return adsenseRoutes.has(pathname) || childDirectedBoundaryRoutes.has(pathname);
 }
 
 export function isAdSenseRuntimeEnabled(): boolean {
@@ -24,5 +31,7 @@ export function isAdSenseRuntimeEnabled(): boolean {
 export function crossesDocumentBoundary(pathname: string, href: string): boolean {
   if (!href.startsWith("/") || href.startsWith("//")) return false;
   const target = href.split(/[?#]/)[0] || "/";
-  return target !== pathname && (isAdSenseRoute(pathname) || isAdSenseRoute(target));
+  return (
+    target !== pathname && (isDocumentBoundaryRoute(pathname) || isDocumentBoundaryRoute(target))
+  );
 }

@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { sanitizeAnalyticsEvent, type AnalyticsEventInput } from "@/platform/analytics/events";
+import {
+  isAnalyticsLocationSafe,
+  sanitizeAnalyticsEvent,
+  type AnalyticsEventInput,
+} from "@/platform/analytics/events";
 
 describe("analytics event sanitization", () => {
   it("keeps only allowlisted event properties", () => {
@@ -63,5 +67,68 @@ describe("analytics event sanitization", () => {
         },
       }),
     ).toEqual({ name: "feature_use", properties: {} });
+  });
+});
+
+describe("analytics location safety", () => {
+  it.each([
+    "",
+    "#play",
+    "#questions",
+    "#question-search",
+    "#category-links",
+    "#top-ten",
+    "#categories",
+    "#finder-about",
+    "#childrens-privacy",
+  ])("allows safe in-page navigation hash %j", (hash) => {
+    expect(
+      isAnalyticsLocationSafe({
+        pathname: "/",
+        search: "",
+        hash,
+      }),
+    ).toBe(true);
+  });
+
+  it.each([
+    "#token=secret123",
+    "#access_token=abc&state=xyz",
+    "#token=abc&returnTo=%2Faccount",
+    "#secret-token",
+    "#auth",
+    "#email",
+    "#session-id",
+    "#user@example.com",
+    "#AbC123xyz",
+    "#foo=bar",
+    "#/nested/path",
+    `#${"a".repeat(65)}`,
+  ])("blocks sensitive or non-navigation hash %j", (hash) => {
+    expect(
+      isAnalyticsLocationSafe({
+        pathname: "/",
+        search: "",
+        hash,
+      }),
+    ).toBe(false);
+  });
+
+  it("allows allowlisted UTM parameters with safe anchors and blocks unknown query parameters", () => {
+    expect(
+      isAnalyticsLocationSafe({
+        pathname: "/questions",
+        search: "?utm_source=newsletter",
+        hash: "#questions",
+      }),
+    ).toBe(true);
+
+    expect(
+      isAnalyticsLocationSafe({
+        pathname: "/questions",
+        search: "?token=abc123",
+        hash: "#questions",
+      }),
+    ).toBe(false);
   });
 });

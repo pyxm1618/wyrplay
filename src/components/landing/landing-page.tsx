@@ -23,6 +23,13 @@ function isKidsRouteHref(href: string): boolean {
   );
 }
 
+function headingSlug(heading: string): string {
+  return heading
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+}
+
 export type LandingSection =
   | {
       readonly type: "hero";
@@ -164,21 +171,31 @@ function HeroSection(props: Extract<LandingSection, { type: "hero" }>) {
 }
 
 function ToolDemoSection(props: Extract<LandingSection, { type: "tool-demo" }>) {
+  const hasHeading = Boolean(props.heading.trim());
   return (
     <section
       className="illustrated-home homepage homepage-brand-theme"
-      aria-labelledby="tool-demo-title"
+      aria-labelledby={hasHeading ? "tool-demo-title" : undefined}
     >
+      {hasHeading ? (
+        <div className={`${container} pt-14 pb-4`}>
+          <h2 id="tool-demo-title" className={sectionTitle}>
+            {props.heading}
+          </h2>
+          {props.body ? <p className={leadText}>{props.body}</p> : null}
+        </div>
+      ) : null}
       {props.surface}
     </section>
   );
 }
 
 function UseCasesSection(props: Extract<LandingSection, { type: "use-cases" }>) {
+  const headingId = `use-cases-${headingSlug(props.heading) || "section"}`;
   return (
-    <section className={sectionSpacing} aria-labelledby="use-cases-title">
+    <section className={sectionSpacing} aria-labelledby={headingId}>
       <div className={`${container} site-visual-grid`}>
-        <h2 id="use-cases-title" className={sectionTitle}>
+        <h2 id={headingId} className={sectionTitle}>
           {props.heading}
         </h2>
         {props.intro ? <p className={leadText}>{props.intro}</p> : null}

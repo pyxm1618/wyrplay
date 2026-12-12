@@ -11,9 +11,9 @@ export const FEATURED_COLLECTIONS: Record<FeaturedCollectionKey, CollectionMeta>
       "A curated collection of fun, safe, and engaging Would You Rather questions designed specifically for children and families. Perfect for morning meetings, road trips, and bedtime conversations.",
     primaryKeyword: "would you rather questions for kids",
     secondaryKeywords: [
-      "fun questions for kids",
-      "clean would you rather",
-      "classroom icebreakers for students",
+      "would you rather for kids",
+      "kids would you rather questions",
+      "children's would you rather",
     ],
     searchIntent:
       "find clean, engaging Would You Rather questions suitable for kids and classrooms",
@@ -33,15 +33,15 @@ export const FEATURED_COLLECTIONS: Record<FeaturedCollectionKey, CollectionMeta>
       "Bizarre scenarios, silly superpowers, and impossible trade-offs that lighten up any room. Great for lively parties, road trips, and breaking awkward silences.",
     primaryKeyword: "funny would you rather questions",
     secondaryKeywords: [
-      "hilarious would you rather",
-      "weird would you rather questions",
-      "silly party questions",
+      "funny would you rather",
+      "funniest would you rather",
+      "silly would you rather questions",
     ],
     searchIntent: "browse hilarious and ridiculous Would You Rather questions for entertainment",
     h1: "Funny Would You Rather Questions",
     seoTitle: "Funny Would You Rather Questions – Hilarious & Absurd Scenarios",
     seoDescription:
-      "Explore hilarious and absurd Would You Rather questions guaranteed to spark laughter at parties, road trips, and get-togethers.",
+      "Explore hilarious and absurd Would You Rather questions guaranteed to spark laughter at parties, road trips, and lively weekend get-togethers.",
     badge: "100% Laughs",
   },
   hard: {
@@ -52,17 +52,13 @@ export const FEATURED_COLLECTIONS: Record<FeaturedCollectionKey, CollectionMeta>
     description:
       "Test your personal principles with high-stakes dilemmas. Each question puts two equally difficult options against one another, provoking deep reflection and intense debate.",
     primaryKeyword: "hard would you rather questions",
-    secondaryKeywords: [
-      "impossible would you rather",
-      "tough moral questions",
-      "deep dilemmas to debate",
-    ],
+    secondaryKeywords: ["hardest would you rather questions", "tough would you rather questions"],
     searchIntent:
-      "challenge mind and ethics with thought-provoking, difficult Would You Rather questions",
+      "find challenging, thought-provoking Would You Rather questions for deep discussions",
     h1: "Hard Would You Rather Questions",
-    seoTitle: "Hard Would You Rather Questions – Impossible Dilemmas & Choices",
+    seoTitle: "Hard Would You Rather Questions – Impossible & Deep Dilemmas",
     seoDescription:
-      "Face impossible choices with our hardest Would You Rather questions. Tough moral trade-offs, philosophical dilemmas, and challenging scenarios.",
+      "Tackle the toughest, mind-bending Would You Rather questions designed to spark fierce debates, moral dilemmas, and late-night philosophical discussions.",
     badge: "Impossible Choices",
   },
   friends: {
@@ -75,16 +71,15 @@ export const FEATURED_COLLECTIONS: Record<FeaturedCollectionKey, CollectionMeta>
       "Spicy, funny, and revealing questions crafted for friend groups, game nights, and hangouts. Find out who really knows each other best.",
     primaryKeyword: "would you rather questions for friends",
     secondaryKeywords: [
-      "questions for friends",
-      "game night dilemmas",
-      "friend group conversation starters",
+      "party questions for friends",
+      "game night icebreakers",
+      "questions to ask best friends",
     ],
-    searchIntent:
-      "find entertaining Would You Rather questions to play with friends and friend groups",
+    searchIntent: "discover fun and engaging Would You Rather questions to play with close friends",
     h1: "Would You Rather Questions for Friends",
-    seoTitle: "Would You Rather Questions for Friends – Fun Party & Hangout Dilemmas",
+    seoTitle: "Would You Rather Questions for Friends – Game Night Dilemmas",
     seoDescription:
-      "Sparks laughs and friendly debates with the best Would You Rather questions for friends. Ideal for parties, sleepovers, and game nights.",
+      "Get your group laughing and arguing with these engaging Would You Rather questions made for best friends, weekend hangouts, and social game nights.",
     badge: "Crew Favorites",
   },
   couples: {
@@ -96,16 +91,16 @@ export const FEATURED_COLLECTIONS: Record<FeaturedCollectionKey, CollectionMeta>
       "Deepen your connection and spark playful laughter with dilemmas tailored for dating and married couples. Perfect for road trips, dinner dates, and anniversary talks.",
     primaryKeyword: "would you rather questions for couples",
     secondaryKeywords: [
-      "date night questions",
-      "couples conversation games",
-      "relationship would you rather",
+      "would you rather for couples",
+      "would you rather couple questions",
+      "couples would you rather questions",
     ],
     searchIntent:
-      "discover romantic, fun, and meaningful Would You Rather questions for couples and date nights",
+      "find romantic and thought-provoking Would You Rather questions for partners and couples",
     h1: "Would You Rather Questions for Couples",
-    seoTitle: "Would You Rather Questions for Couples – Romantic & Playful Dilemmas",
+    seoTitle: "Would You Rather Questions for Couples – Romantic Date Night",
     seoDescription:
-      "Explore romantic, funny, and thought-provoking Would You Rather questions for couples. Great for date night, anniversaries, and road trips.",
+      "Strengthen your bond and discover new sides of your partner with these curated Would You Rather questions for date nights, dinner, and road trips.",
     badge: "Date Night Ready",
   },
 };
@@ -178,7 +173,7 @@ export const OCCASION_CATEGORIES: readonly CategoryItem[] = [
     description: "Meaningful, playful questions for two over wine or coffee",
   },
   {
-    id: "icebreaker",
+    id: "icebreakers",
     name: "Icebreakers",
     description: "Break awkward silences quickly in new teams or workshops",
   },

@@ -179,8 +179,19 @@ it("verifies AdSense activation disclosure invariants", () => {
   expect(childrenSection).toBeDefined();
   const childrenText = childrenSection?.paragraphs.join(" ") ?? "";
   expect(childrenText).toContain(
-    "The Kids collection may serve Google AdSense advertising subject to child-directed age treatment",
+    "WYRPlay does not serve Google AdSense advertising on the Kids collection",
   );
   expect(childrenText).toContain("personalized advertising and remarketing are not used for Kids");
   expect(childrenText).not.toContain("TFAT");
+
+  const waffoProcessor = processors.find((p) => p.name === "Waffo");
+  expect(waffoProcessor?.privacyUrl).toBe("https://www.waffo.ai/privacy");
+
+  const votingSection = privacySections.find(
+    (s) => s.heading === "Gameplay, Voting, and Anonymous Identifiers",
+  );
+  const votingText = votingSection?.paragraphs.join(" ") ?? "";
+  expect(votingText).toContain("wyr_vid");
+  expect(votingText).toContain("1 year");
+  expect(votingText).toContain("submitting a general-audience vote");
 });

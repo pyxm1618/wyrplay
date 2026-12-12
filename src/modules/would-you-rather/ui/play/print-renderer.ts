@@ -20,6 +20,8 @@ export const PRINT_QR_CONFIG = {
   },
 } as const;
 
+const DEFAULT_PRINT_SITE_URL = "https://www.wyrplay.com";
+
 export function getCardPlayUrl(question: { id: string }, origin?: string): string {
   const path = questionPoolUrl("/play", [question as Question]);
   return origin ? new URL(path, origin).href : path;
@@ -473,7 +475,7 @@ export async function createVectorPdf(
 
   const embeddedQrMap = new Map<string, Awaited<ReturnType<typeof doc.embedPng>>>();
   if (options.qrCode) {
-    const origin = options.siteUrl ?? "https://wyrplay.com";
+    const origin = options.siteUrl ?? DEFAULT_PRINT_SITE_URL;
     const urlsToEmbed = new Set<string>();
     if (format === "sheet") {
       layout.pages.forEach((pagePlacements) => {
@@ -526,7 +528,7 @@ export async function createVectorPdf(
       });
 
       if (options.qrCode) {
-        const origin = options.siteUrl ?? "https://wyrplay.com";
+        const origin = options.siteUrl ?? DEFAULT_PRINT_SITE_URL;
         const pageUrl = getSheetPagePlayUrl(placements, origin);
         const embeddedQr = embeddedQrMap.get(pageUrl);
         if (embeddedQr) {
@@ -565,12 +567,35 @@ export async function createVectorPdf(
             borderWidth: 0.8,
             borderDashArray: [4, 3],
           });
-          page.drawText("✂", {
-            x: p.x - 4,
-            y: height - p.y,
-            size: 10,
-            font: playBodyFont,
-            color: rgb(104 / 255, 84 / 255, 75 / 255),
+          // 纯矢量小剪刀图标（不依赖字形，避免 roboto 缺少 U+2702 导致豆腐块）
+          const scissorColor = rgb(104 / 255, 84 / 255, 75 / 255);
+          const sx = p.x - 4;
+          const sy = height - p.y + 1;
+          page.drawCircle({
+            x: sx + 2,
+            y: sy + 1.8,
+            size: 1.7,
+            borderColor: scissorColor,
+            borderWidth: 0.85,
+          });
+          page.drawCircle({
+            x: sx + 2,
+            y: sy + 6.4,
+            size: 1.7,
+            borderColor: scissorColor,
+            borderWidth: 0.85,
+          });
+          page.drawLine({
+            start: { x: sx + 3.4, y: sy + 2.5 },
+            end: { x: sx + 10.5, y: sy + 6.6 },
+            color: scissorColor,
+            thickness: 0.85,
+          });
+          page.drawLine({
+            start: { x: sx + 3.4, y: sy + 5.7 },
+            end: { x: sx + 10.5, y: sy + 1.6 },
+            color: scissorColor,
+            thickness: 0.85,
           });
         }
 
@@ -605,7 +630,7 @@ export async function createVectorPdf(
         }
 
         if (options.qrCode) {
-          const origin = options.siteUrl ?? "https://wyrplay.com";
+          const origin = options.siteUrl ?? DEFAULT_PRINT_SITE_URL;
           const cardUrl = getCardPlayUrl(p.question, origin);
           const embeddedQr = embeddedQrMap.get(cardUrl);
           if (embeddedQr) {

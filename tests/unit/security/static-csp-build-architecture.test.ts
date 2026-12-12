@@ -20,14 +20,26 @@ describe("static CSP build architecture", () => {
     expect(source).not.toContain("src/platform/security/static-inline-hashes.ts");
   });
 
+  it("skips non-executable application/ld+json script blocks in both generator and verifier", () => {
+    for (const file of [
+      "scripts/generate-static-csp-hashes.ts",
+      "scripts/verify-static-csp-hashes.ts",
+    ]) {
+      const source = read(file);
+      expect(source).toContain("application\\/ld\\+json");
+    }
+  });
+
   it("does not let spoofed prefetch headers bypass document security policy", () => {
     const source = read("src/proxy.ts");
     expect(source).not.toContain("missing:");
   });
 
-  it("loads static-page CSP hashes from the runtime artifact before falling back", () => {
+  it("loads static-page CSP hashes from the runtime artifact, logs production fallback, and blocks /test-bench subpaths", () => {
     const source = read("src/proxy.ts");
     expect(source).toContain(".runtime/static-inline-hashes.json");
     expect(source).toContain("STATIC_INLINE_HASHES");
+    expect(source).toContain("console.error(");
+    expect(source).toContain('pathname.startsWith("/test-bench/")');
   });
 });

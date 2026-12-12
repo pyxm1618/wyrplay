@@ -109,17 +109,17 @@
   padding: 10px 26px;
   border-radius: 28px;
   background: #fff0d7;
-  color: #ff5100;
+  color: #b33900;
   font-weight: 700;
   text-transform: capitalize;
 }
 .topic-pills span:nth-child(2) {
   background: #ddf4ff;
-  color: #008bff;
+  color: #005fa8;
 }
 .topic-pills span:nth-child(3) {
   background: #ffe4eb;
-  color: #ff304e;
+  color: #b81430;
 }
 .question-navigation {
   display: flex;

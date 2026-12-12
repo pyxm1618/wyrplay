@@ -2,11 +2,12 @@ import { cookies } from "next/headers";
 import { type NextRequest, NextResponse } from "next/server";
 import {
   getQuestionVoteStats,
-  isValidQuestion,
   isVotableQuestion,
   recordVote,
+  usesAggregateOnlyVoting,
 } from "@/modules/would-you-rather/server";
-
+import { env } from "@/platform/config/env";
+import { createLogger } from "@/platform/observability/logger";
 import {
   consumeVoteLimit,
   resolveVoterCookie,
@@ -18,6 +19,12 @@ export const dynamic = "force-dynamic";
 
 const VOTER_COOKIE_NAME = "wyr_vid";
 const ONE_YEAR_SECONDS = 365 * 24 * 60 * 60;
+const NO_STORE_HEADER = "private, no-store, no-cache, max-age=0";
+const logger = createLogger({ component: "api:wyr-vote" });
+
+function isSecureCookie(): boolean {
+  return env.appOrigin.startsWith("https://") || process.env.APP_ENV === "production";
+}
 
 function resolveVoterId(cookieStore: Awaited<ReturnType<typeof cookies>>): {
   voterId: string;
@@ -26,8 +33,17 @@ function resolveVoterId(cookieStore: Awaited<ReturnType<typeof cookies>>): {
   return resolveVoterCookie(cookieStore.get(VOTER_COOKIE_NAME)?.value);
 }
 
-function applyNoStore(response: NextResponse): NextResponse {
-  response.headers.set("Cache-Control", "private, no-store, no-cache, max-age=0");
+function resolveExistingVoterId(
+  cookieStore: Awaited<ReturnType<typeof cookies>>,
+): string | undefined {
+  const existing = cookieStore.get(VOTER_COOKIE_NAME)?.value;
+  if (!existing) return undefined;
+  const resolved = resolveVoterCookie(existing);
+  return resolved.isNew ? undefined : resolved.voterId;
+}
+
+function applyNoStore<T extends Response>(response: T): T {
+  response.headers.set("Cache-Control", NO_STORE_HEADER);
   return response;
 }
 
@@ -37,7 +53,7 @@ function applyVoterCookie(response: NextResponse, voterId: string, isNew: boolea
       name: VOTER_COOKIE_NAME,
       value: voterId,
       httpOnly: true,
-      secure: process.env.APP_ENV === "production",
+      secure: isSecureCookie(),
       sameSite: "lax",
       path: "/api/wyr/vote",
       maxAge: ONE_YEAR_SECONDS,
@@ -53,50 +69,72 @@ export async function GET(request: NextRequest) {
     const questionId = searchParams.get("questionId");
 
     if (!questionId || questionId.trim() === "") {
-      return NextResponse.json({ error: "Missing 'questionId' query parameter" }, { status: 400 });
+      return applyNoStore(
+        NextResponse.json({ error: "Missing 'questionId' query parameter" }, { status: 400 }),
+      );
     }
 
-    if (!isValidQuestion(questionId)) {
-      return NextResponse.json({ error: "Invalid question ID" }, { status: 400 });
+    if (!isVotableQuestion(questionId)) {
+      return applyNoStore(NextResponse.json({ error: "Invalid question ID" }, { status: 400 }));
     }
 
-    const cookieStore = await cookies();
-    const { voterId, isNew } = resolveVoterId(cookieStore);
+    // 只读 GET 严禁为新访客签发持久 Cookie；对 Kids 题目亦绝不读取持久 Cookie
+    const existingVoterId = usesAggregateOnlyVoting(questionId)
+      ? undefined
+      : resolveExistingVoterId(await cookies());
 
-    const stats = await getQuestionVoteStats(questionId, voterId);
-    const response = NextResponse.json(stats);
-    return applyVoterCookie(response, voterId, isNew);
+    const stats = await getQuestionVoteStats(questionId, existingVoterId);
+    return applyNoStore(NextResponse.json(stats));
   } catch (err: unknown) {
-    console.error("Vote API failed", err);
-    return NextResponse.json({ error: "Failed to load vote stats" }, { status: 500 });
+    logger.error("vote_stats_failed", {
+      method: "GET",
+      error: err instanceof Error ? err.message : "unknown",
+    });
+    return applyNoStore(NextResponse.json({ error: "Failed to load vote stats" }, { status: 500 }));
   }
 }
 
 export async function POST(request: NextRequest) {
   try {
     const parsed = await validateVoteRequest(request);
-    if (parsed instanceof Response) return parsed;
+    if (parsed instanceof Response) return applyNoStore(parsed);
     const body = parsed.body;
     if (!body || typeof body !== "object") {
-      return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
+      return applyNoStore(NextResponse.json({ error: "Invalid JSON body" }, { status: 400 }));
     }
 
     const { questionId, option } = body as { questionId?: unknown; option?: unknown };
 
     if (typeof questionId !== "string" || questionId.trim() === "") {
-      return NextResponse.json({ error: "Missing or invalid 'questionId'" }, { status: 400 });
+      return applyNoStore(
+        NextResponse.json({ error: "Missing or invalid 'questionId'" }, { status: 400 }),
+      );
     }
 
     if (option !== "A" && option !== "B") {
-      return NextResponse.json({ error: "Invalid 'option', must be 'A' or 'B'" }, { status: 400 });
+      return applyNoStore(
+        NextResponse.json({ error: "Invalid 'option', must be 'A' or 'B'" }, { status: 400 }),
+      );
     }
 
     if (!isVotableQuestion(questionId)) {
-      return NextResponse.json({ error: "Question is not approved for voting" }, { status: 400 });
+      return applyNoStore(
+        NextResponse.json({ error: "Question is not approved for voting" }, { status: 400 }),
+      );
+    }
+
+    // 服务端强制执行 Kids 题目隐私边界：绝不为 Kids 题目创建或读取持久 voter Cookie
+    if (usesAggregateOnlyVoting(questionId)) {
+      return applyNoStore(
+        NextResponse.json(
+          { error: "Question requires aggregate-only voting via /api/wyr/kids-vote" },
+          { status: 400 },
+        ),
+      );
     }
 
     const limited = await consumeVoteLimit(request);
-    if (limited) return limited;
+    if (limited) return applyNoStore(limited);
 
     const cookieStore = await cookies();
     const { voterId, isNew } = resolveVoterId(cookieStore);
@@ -110,7 +148,10 @@ export async function POST(request: NextRequest) {
     const response = NextResponse.json(stats);
     return applyVoterCookie(response, voterId, isNew);
   } catch (err: unknown) {
-    console.error("Vote API failed", err);
-    return NextResponse.json({ error: "Failed to record vote" }, { status: 500 });
+    logger.error("vote_record_failed", {
+      method: "POST",
+      error: err instanceof Error ? err.message : "unknown",
+    });
+    return applyNoStore(NextResponse.json({ error: "Failed to record vote" }, { status: 500 }));
   }
 }

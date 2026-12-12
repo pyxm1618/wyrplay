@@ -22,18 +22,18 @@ function safeSetStorageTheme(theme: "dark" | "light"): void {
 }
 
 function getThemeSnapshot(): "dark" | "light" {
-  if (typeof window === "undefined") return "dark";
+  if (typeof window === "undefined") return "light";
   const saved = safeGetStorageTheme();
   if (saved === "dark" || saved === "light") return saved;
   try {
-    return window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+    return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
   } catch {
-    return "dark";
+    return "light";
   }
 }
 
 function getServerSnapshot(): "dark" | "light" {
-  return "dark";
+  return "light";
 }
 
 function subscribeTheme(callback: () => void) {
@@ -42,7 +42,7 @@ function subscribeTheme(callback: () => void) {
   window.addEventListener("storage", callback);
   let media: MediaQueryList | null = null;
   try {
-    media = window.matchMedia("(prefers-color-scheme: light)");
+    media = window.matchMedia("(prefers-color-scheme: dark)");
     media.addEventListener("change", callback);
   } catch {
     // ignore
@@ -60,18 +60,18 @@ export function ThemeToggle({ fixedLight = false }: { readonly fixedLight?: bool
 
   // 挂载与主题变更时，确保真实 DOM 根节点的 data-theme 属性与当前状态严格同步
   useLayoutEffect(() => {
-    if (typeof document === "undefined" || document.documentElement.dataset.theme === theme) return;
-    // Initial root synchronization must not animate text through unreadable intermediate colors.
-    // Explicit user toggles already update the root before this effect runs.
-    const transitionGuard = document.createElement("style");
-    transitionGuard.textContent = "*,*::before,*::after{transition:none!important}";
-    document.head.append(transitionGuard);
-    document.documentElement.setAttribute("data-theme", theme);
-    void getComputedStyle(document.body).color;
-    const timer = window.setTimeout(() => transitionGuard.remove(), 1);
+    if (typeof document === "undefined") return;
+    const root = document.documentElement;
+    if (root.dataset.theme !== theme) {
+      delete root.dataset.themeReady;
+      root.setAttribute("data-theme", theme);
+      void getComputedStyle(document.body).color;
+    }
+    const frame = window.requestAnimationFrame(() => {
+      root.setAttribute("data-theme-ready", "true");
+    });
     return () => {
-      window.clearTimeout(timer);
-      transitionGuard.remove();
+      window.cancelAnimationFrame(frame);
     };
   }, [theme]);
 
@@ -79,6 +79,7 @@ export function ThemeToggle({ fixedLight = false }: { readonly fixedLight?: bool
     const next = theme === "dark" ? "light" : "dark";
     safeSetStorageTheme(next);
     if (typeof document !== "undefined") {
+      document.documentElement.setAttribute("data-theme-ready", "true");
       document.documentElement.setAttribute("data-theme", next);
     }
     if (typeof window !== "undefined") {

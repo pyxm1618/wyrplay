@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { afterAll, beforeAll, expect, it } from "vitest";
+import { afterAll, beforeAll, expect, it, vi } from "vitest";
+vi.mock("server-only", () => ({}));
 import { eq } from "drizzle-orm";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import { createDatabaseClient } from "@/platform/database/client";
@@ -48,23 +49,27 @@ it("merges concurrent imports idempotently and isolates each account", async () 
   expect(await listSavedQuestions(database.db, firstId)).toEqual(["wyr-000002"]);
   expect(await listSavedQuestions(database.db, secondId)).toEqual(["wyr-000001"]);
 });
-it("atomically rejects unavailable imports and total capacity overflow", async () => {
+it("rejects unavailable IDs and capacity overflow on import without silent data loss", async () => {
+  await expect(
+    changeSavedQuestions(database.db, first, {
+      action: "save",
+      id: "missing-id",
+    }),
+  ).rejects.toThrow("question_unavailable");
+
   await expect(
     changeSavedQuestions(database.db, first, {
       action: "import",
-      ids: ["wyr-000003", "missing-id"],
+      ids: ["wyr-000003", "missing-id", "wyr-000003"],
     }),
   ).rejects.toThrow("question_unavailable");
   expect(await listSavedQuestions(database.db, firstId)).toEqual(["wyr-000002"]);
-  const ids = Array.from({ length: 500 }, (_, i) => `wyr-${String(i + 1).padStart(6, "0")}`);
-  await changeSavedQuestions(database.db, first, { action: "import", ids });
-  await expect(
-    changeSavedQuestions(database.db, first, {
-      action: "import",
-      ids: ["wyr-000501", "wyr-000502"],
-    }),
-  ).rejects.toThrow("saved_question_limit_exceeded");
-  expect(await listSavedQuestions(database.db, firstId)).toHaveLength(500);
+
+  const ids = Array.from({ length: 505 }, (_, i) => `wyr-${String(i + 1).padStart(6, "0")}`);
+  await expect(changeSavedQuestions(database.db, first, { action: "import", ids })).rejects.toThrow(
+    "saved_question_limit_exceeded",
+  );
+  expect(await listSavedQuestions(database.db, firstId)).toEqual(["wyr-000002"]);
 });
 it("blocks writes once account deletion begins and cascades favorites with identity deletion", async () => {
   await database.db

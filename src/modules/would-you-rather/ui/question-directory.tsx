@@ -38,7 +38,10 @@ export function QuestionDirectory({
     const focusArena = () => {
       const arenaElement = document.getElementById("play");
       if (arenaElement) {
-        arenaElement.scrollIntoView({ behavior: "smooth" });
+        const prefersReducedMotion =
+          typeof window !== "undefined" &&
+          window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        arenaElement.scrollIntoView({ behavior: prefersReducedMotion ? "instant" : "smooth" });
         arenaElement.focus({ preventScroll: true });
       }
     };

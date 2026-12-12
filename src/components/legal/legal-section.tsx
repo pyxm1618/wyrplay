@@ -2,14 +2,15 @@ import type { ReactNode } from "react";
 
 import type { LegalSectionContent } from "@/platform/legal/types";
 
-const URL_REGEX = /(https:\/\/[^\s]+)/g;
+const LINK_OR_EMAIL_REGEX = /(https:\/\/[^\s]+|[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})/g;
+const EMAIL_EXACT_REGEX = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
 
 function renderParagraphWithLinks(text: string): ReactNode {
-  if (!text.includes("https://")) {
+  if (!text.includes("https://") && !text.includes("@")) {
     return text;
   }
 
-  const parts = text.split(URL_REGEX);
+  const parts = text.split(LINK_OR_EMAIL_REGEX);
   return parts.map((part, index) => {
     if (part.startsWith("https://")) {
       const match = part.match(/^(https:\/\/[^\s.,;)]+.*?)([.,;)]*)$/);
@@ -30,6 +31,15 @@ function renderParagraphWithLinks(text: string): ReactNode {
         </a>
       );
     }
+
+    if (EMAIL_EXACT_REGEX.test(part)) {
+      return (
+        <a key={index} href={`mailto:${part}`} className="underline hover:text-foreground">
+          {part}
+        </a>
+      );
+    }
+
     return part;
   });
 }

@@ -26,6 +26,27 @@ import { useHydrated } from "./use-hydrated";
 import { IllustratedHome } from "./illustrated-home";
 import { CategoryExplorer } from "./category-explorer";
 
+async function tryEnterFullscreen(): Promise<void> {
+  if (typeof document === "undefined") return;
+  const target = document.documentElement;
+  try {
+    if (document.fullscreenElement) return;
+    if ("requestFullscreen" in target && typeof target.requestFullscreen === "function") {
+      await target.requestFullscreen();
+    } else if (
+      "webkitRequestFullscreen" in target &&
+      typeof (target as unknown as { webkitRequestFullscreen: () => Promise<void> })
+        .webkitRequestFullscreen === "function"
+    ) {
+      await (
+        target as unknown as { webkitRequestFullscreen: () => Promise<void> }
+      ).webkitRequestFullscreen();
+    }
+  } catch {
+    // 浏览器权限拒绝或不支持时，平滑降级到 fixed overlay
+  }
+}
+
 function ArenaHydrationGate({ children }: { readonly children: React.ReactNode }) {
   const hydrated = useHydrated();
   return (
@@ -118,6 +139,9 @@ export function WyrExperience({
     return () => observer.disconnect();
   }, [appearance, loadFinder]);
   const [trendingQuestion, setTrendingQuestion] = useState<Question | null>(null);
+  const [selectedDirectoryPool, setSelectedDirectoryPool] = useState<readonly Question[] | null>(
+    null,
+  );
   const questions = useMemo(
     () =>
       trendingQuestion && !initialQuestions.some((q) => q.id === trendingQuestion.id)
@@ -138,12 +162,21 @@ export function WyrExperience({
   // 2. Presenter Modal 状态
   const [isPresenterOpen, setIsPresenterOpen] = useState(false);
   const presenterTriggerRef = useRef<HTMLButtonElement>(null);
+  const handleOpenPresenter = useCallback(() => {
+    void tryEnterFullscreen();
+    setIsPresenterOpen(true);
+  }, []);
 
   // 3. 计算当前有效题集
   // 3.1 可玩题集 (严格限定 reviewStatus === 'approved'，用于 Arena、Random、Presenter)
   const playableQuestions = useMemo(() => {
-    if (appearance === "illustrated-home")
-      return filterQuestions(questions, { onlyApproved: true });
+    if (appearance === "illustrated-home") {
+      const source =
+        selectedDirectoryPool && selectedDirectoryPool.length > 0
+          ? selectedDirectoryPool
+          : questions;
+      return filterQuestions(source, { onlyApproved: true });
+    }
     return filterQuestions(questions, {
       ...(searchKeyword.trim() !== "" ? { searchKeyword } : {}),
       ...(selectedAgeGroup ? { ageGroup: selectedAgeGroup } : {}),
@@ -157,6 +190,7 @@ export function WyrExperience({
   }, [
     appearance,
     questions,
+    selectedDirectoryPool,
     searchKeyword,
     selectedAgeGroup,
     selectedRelationship,
@@ -213,8 +247,17 @@ export function WyrExperience({
   const handleSelectQuestion = useCallback(
     (id: string) => {
       if (appearance === "illustrated-home") {
+        const approvedDirectoryPool = directoryQuestions.filter(
+          (q) => q.reviewStatus === "approved",
+        );
+        if (approvedDirectoryPool.some((q) => q.id === id)) {
+          setSelectedDirectoryPool(approvedDirectoryPool);
+          setActiveQuestionId(id);
+          return;
+        }
         const selected = finderQuestions?.find((q) => q.id === id && q.reviewStatus === "approved");
         if (selected) {
+          setSelectedDirectoryPool(null);
           setTrendingQuestion(selected);
           setActiveQuestionId(id);
           return;
@@ -225,7 +268,7 @@ export function WyrExperience({
         setActiveQuestionId(id);
       }
     },
-    [playableQuestions, appearance, finderQuestions],
+    [playableQuestions, appearance, directoryQuestions, finderQuestions],
   );
 
   const handleNext = useCallback(() => {
@@ -265,6 +308,7 @@ export function WyrExperience({
     setSelectedOccasion(undefined);
     setSelectedTone(undefined);
     setSelectedDifficulty(undefined);
+    setSelectedDirectoryPool(null);
   }, []);
 
   const hasActiveFilters = Boolean(
@@ -289,16 +333,11 @@ export function WyrExperience({
       description={
         directoryQuestions.length > 0
           ? "Browse verified dilemmas below. Select any question to play it directly in the arena."
-          : "All dilemmas are currently undergoing editorial review. Check back soon for the verified collection."
+          : hasActiveFilters
+            ? "No questions match your current filters. Try adjusting or clearing your filters."
+            : "All dilemmas are currently undergoing editorial review. Check back soon for the verified collection."
       }
-      hasActiveFilters={Boolean(
-        searchKeyword.trim() !== "" ||
-        selectedAgeGroup ||
-        selectedRelationship ||
-        selectedOccasion ||
-        selectedTone ||
-        selectedDifficulty,
-      )}
+      hasActiveFilters={hasActiveFilters}
       onPlayQuestion={handleSelectQuestion}
     />
   );
@@ -321,9 +360,7 @@ export function WyrExperience({
         hasActiveFilters={hasActiveFilters}
         onNext={handleNext}
         onRandom={handleRandom}
-        {...(playableQuestions.length > 0
-          ? { onOpenPresenter: () => setIsPresenterOpen(true) }
-          : {})}
+        {...(playableQuestions.length > 0 ? { onOpenPresenter: handleOpenPresenter } : {})}
       />
     </ArenaHydrationGate>
   );
@@ -345,7 +382,7 @@ export function WyrExperience({
             ref={presenterTriggerRef}
             type="button"
             className="section-link"
-            onClick={() => setIsPresenterOpen(true)}
+            onClick={handleOpenPresenter}
           >
             Presenter Mode
           </button>

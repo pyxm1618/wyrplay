@@ -120,6 +120,52 @@ describe("play and print sets", () => {
     }
   });
 
+  it("draws vector scissor cut marks without passing U+2702 glyph to drawText and defaults QR origin to www.wyrplay.com", async () => {
+    const question = QUESTIONS_DATABASE[0]!;
+    const layout = createPrintLayout([question], "cards", "letter", (text) => text.length * 6, {
+      itemsPerPage: 2,
+    });
+    const drawText = vi.spyOn(PDFPage.prototype, "drawText");
+    const drawCircle = vi.spyOn(PDFPage.prototype, "drawCircle");
+    const drawLine = vi.spyOn(PDFPage.prototype, "drawLine");
+    const qrToDataUrl = vi.spyOn(QRCode, "toDataURL");
+    vi.stubGlobal("fetch", async (input: string | URL | Request) => {
+      const value =
+        typeof input === "string"
+          ? input
+          : input instanceof URL
+            ? input.pathname
+            : new URL(input.url).pathname;
+      if (value.startsWith("/finder/fonts/") || value.startsWith("/play-art/")) {
+        const bytes = readFileSync(`public${value}`);
+        const body = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
+        return {
+          ok: true,
+          status: 200,
+          arrayBuffer: async () => body,
+        } as Response;
+      }
+      return {
+        ok: false,
+        status: 404,
+        arrayBuffer: async () => new ArrayBuffer(0),
+      } as Response;
+    });
+
+    try {
+      await createVectorPdf(layout, "cards", true, { qrCode: true });
+      const drawnStrings = drawText.mock.calls.map(([value]) => value);
+      expect(drawnStrings).not.toContain("✂");
+      expect(drawCircle.mock.calls.length).toBeGreaterThanOrEqual(2);
+      expect(drawLine.mock.calls.length).toBeGreaterThanOrEqual(2);
+      const qrUrls = qrToDataUrl.mock.calls.map(([value]) => String(value));
+      expect(qrUrls.some((u) => u.startsWith("https://www.wyrplay.com/play?"))).toBe(true);
+    } finally {
+      vi.restoreAllMocks();
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("stress test: handles extremely long text without breaking layout bounds", () => {
     const pool = resolveQuestionPool(QUESTIONS_DATABASE, null);
     const extremeQuestion = {

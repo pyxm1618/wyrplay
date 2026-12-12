@@ -300,7 +300,7 @@ describe("consent adapter with Google Privacy & messaging API", () => {
       callbackQueue: queue,
     };
 
-    showPrivacySettings();
+    expect(showPrivacySettings()).toBe("opened");
     expect(queue).toHaveLength(1);
     expect(queue[0]).toBe(showRevocationMessage);
   });
@@ -318,7 +318,31 @@ describe("consent adapter with Google Privacy & messaging API", () => {
       assign,
     };
 
-    showPrivacySettings();
+    expect(showPrivacySettings()).toBe("navigated");
     expect(assign).toHaveBeenCalledWith("http://localhost:3000/?open-privacy-settings=1");
+  });
+
+  it("avoids reloading root when googlefc revocation UI is unavailable on / and stays fail-closed", () => {
+    const assign = vi.fn();
+    const onUnavailable = vi.fn();
+    (
+      globalThis.window as unknown as {
+        location: { origin: string; href: string; assign: (url: string) => void };
+        googlefc?: unknown;
+      }
+    ).location = {
+      origin: "http://localhost:3000",
+      href: "http://localhost:3000/",
+      assign,
+    };
+
+    expect(showPrivacySettings({ onUnavailable })).toBe("unavailable");
+    expect(assign).not.toHaveBeenCalled();
+    expect(onUnavailable).toHaveBeenCalledTimes(1);
+    expect(getConsentSnapshot()).toEqual({
+      essential: "granted",
+      analytics: "denied",
+      advertising: "denied",
+    });
   });
 });

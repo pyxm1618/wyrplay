@@ -61,7 +61,7 @@
     {
       "binding": "NEXT_INC_CACHE_R2_BUCKET",
       "bucket_name": "wyrplay-next-cache",
-      "preview_bucket_name": "wyrplay-next-cache",
+      "preview_bucket_name": "wyrplay-next-cache-preview",
     },
   ],
   "images": {

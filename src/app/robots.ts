@@ -17,7 +17,7 @@ export default function robots(): MetadataRoute.Robots {
       {
         userAgent: "*",
         allow: "/",
-        disallow: ["/account", "/auth", "/api", "/checkout"],
+        disallow: ["/account", "/auth", "/api", "/checkout", "/sign-in", "/sign-up", "/test-bench"],
       },
     ],
     sitemap: new URL("/sitemap.xml", routeRegistry.site.canonicalOrigin).toString(),

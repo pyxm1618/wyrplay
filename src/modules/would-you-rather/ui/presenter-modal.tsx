@@ -98,10 +98,13 @@ export function PresenterModal({
   useEffect(() => {
     if (!isOpen) return;
     const previousOverflow = document.body.style.overflow;
+    const previousOverscroll = document.documentElement.style.overscrollBehavior;
     document.body.style.overflow = "hidden";
+    document.documentElement.style.overscrollBehavior = "none";
     document.documentElement.dataset.presenterOpen = "true";
     return () => {
       document.body.style.overflow = previousOverflow;
+      document.documentElement.style.overscrollBehavior = previousOverscroll;
       delete document.documentElement.dataset.presenterOpen;
     };
   }, [isOpen]);
@@ -189,16 +192,23 @@ export function PresenterModal({
         const focusableElements = modalRef.current.querySelectorAll<HTMLElement>(
           'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
         );
-        if (focusableElements.length > 0) {
-          const first = focusableElements[0];
-          const last = focusableElements[focusableElements.length - 1];
-          if (e.shiftKey && document.activeElement === first) {
+        if (focusableElements.length === 0) {
+          e.preventDefault();
+          modalRef.current.focus();
+          return;
+        }
+        const first = focusableElements[0];
+        const last = focusableElements[focusableElements.length - 1];
+        const active = document.activeElement;
+        const outsideModal = !(active instanceof Node) || !modalRef.current.contains(active);
+        if (e.shiftKey) {
+          if (outsideModal || active === modalRef.current || active === first) {
             e.preventDefault();
             last?.focus();
-          } else if (!e.shiftKey && document.activeElement === last) {
-            e.preventDefault();
-            first?.focus();
           }
+        } else if (outsideModal || active === modalRef.current || active === last) {
+          e.preventDefault();
+          first?.focus();
         }
       }
     };
@@ -219,23 +229,26 @@ export function PresenterModal({
       className="presenter-page"
     >
       <PlayArtwork />
+      <p className="sr-only" aria-live="polite" aria-atomic="true">
+        Question {currentIndex + 1} of {totalCount}: {question.question}
+      </p>
       <header className="presenter-header">
-        <img src="/play-art/logo.png" alt="WYRPLAY" />
+        <img src="/play-art/logo.png" alt="WYRPLAY" width={250} height={83} />
         <span className="presenter-topic">{question.topics[0] ?? "Would You Rather"}</span>
         <b>
           {currentIndex + 1} / {totalCount}
         </b>
-        <button className="presenter-exit" onClick={onClose}>
+        <button type="button" className="presenter-exit" onClick={onClose}>
           Exit Presenter
         </button>
       </header>
-      <PlayHeading question={question.question} />
+      <PlayHeading question={question.question} as="h2" />
       <OptionPanels a={question.optionA} b={question.optionB} questionId={question.id} />
       <nav className="presenter-controls" aria-label="Presentation questions">
-        <button onClick={onPrev} disabled={isFirst}>
+        <button type="button" onClick={onPrev} disabled={isFirst}>
           <span aria-hidden="true">←</span>Previous
         </button>
-        <button onClick={onNext} disabled={isLast}>
+        <button type="button" onClick={onNext} disabled={isLast}>
           <span aria-hidden="true">→</span>Next
         </button>
       </nav>

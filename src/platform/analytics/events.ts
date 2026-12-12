@@ -11,9 +11,13 @@ export type SanitizedAnalyticsEvent = {
 };
 
 const MAX_STRING_LENGTH = 128;
+const MAX_ANCHOR_HASH_LENGTH = 64;
 const EMAIL_LIKE = /\b[^\s@]+@[^\s@]+\.[^\s@]+\b/i;
 const SAFE_LOCALE = /^[A-Za-z0-9-]{2,16}$/;
 const SAFE_TOKEN = /^[A-Za-z0-9 _./:-]{1,128}$/;
+const SAFE_ANCHOR_HASH = /^#[a-z]+(?:-[a-z]+)*$/;
+const SENSITIVE_HASH_SEGMENT =
+  /(?:^|-)(?:token|secret|password|passwd|auth|session|email|key|jwt|bearer|credential|code)(?:-|$)/;
 
 const EVENT_PROPERTY_ALLOWLIST: Record<AnalyticsEventName, readonly string[]> = {
   page_view: ["path", "locale"],
@@ -67,6 +71,13 @@ export function sanitizeAnalyticsEvent(input: AnalyticsEventInput): SanitizedAna
   return { name: input.name, properties };
 }
 
+function isSafeAnchorHash(hash: string): boolean {
+  if (!hash) return true;
+  if (hash.length > MAX_ANCHOR_HASH_LENGTH) return false;
+  if (!SAFE_ANCHOR_HASH.test(hash)) return false;
+  return !SENSITIVE_HASH_SEGMENT.test(hash.slice(1));
+}
+
 export function isAnalyticsLocationSafe(input: {
   pathname: string;
   search: string;
@@ -80,7 +91,7 @@ export function isAnalyticsLocationSafe(input: {
     return false;
   }
 
-  if (input.hash) return false;
+  if (!isSafeAnchorHash(input.hash)) return false;
 
   const params = new URLSearchParams(input.search);
   for (const [key, value] of params) {

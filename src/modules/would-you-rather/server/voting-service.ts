@@ -64,8 +64,10 @@ export function isVotableQuestion(
 }
 
 /**
- * Eligibility for the Kids endpoint only. General experiences may use the same
- * question with ordinary anonymous voting and vote changes.
+ * Privacy boundary for Kids-collection questions.
+ *
+ * Questions that can appear in the Kids collection must use aggregate-only
+ * voting and must never be associated with a persistent voter identifier.
  */
 export function usesAggregateOnlyVoting(
   questionId: string,
@@ -160,6 +162,10 @@ export async function recordVote(
     throw new Error(`Question '${questionId}' is not approved for voting`);
   }
 
+  if (usesAggregateOnlyVoting(questionId, questions)) {
+    throw new Error(`Question '${questionId}' requires aggregate-only voting`);
+  }
+
   const now = new Date();
 
   // 保证原子性 Upsert: 首次插入、改选更新、重投幂等保持
@@ -181,7 +187,13 @@ export async function recordVote(
       },
     });
 
-  return getQuestionVoteStats(questionId, anonymousVoterId, options);
+  // 写入成功后直接复用已知 option，仅执行单次聚合查询，省去多余个人投票回查
+  const stats = await getQuestionVoteStats(questionId, undefined, options);
+  return {
+    ...stats,
+    hasVoted: true,
+    selectedOption: option,
+  };
 }
 
 /**

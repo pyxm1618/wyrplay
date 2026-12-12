@@ -40,7 +40,7 @@ export function isKidsCollectionQuestion(q: Question): boolean {
     (q.ageBands ?? []).some((age) => ["4-6", "7-9", "10-12"].includes(age)) ||
     q.ageGroups.some((age) => ["4-6", "7-9", "10-12"].includes(age)) ||
     q.primaryCollection === "kids";
-  const isSafe = q.safety ? q.safety.kidsSafe !== false : q.suitability.kids !== "unsuitable";
+  const isSafe = q.safety ? q.safety.kidsSafe === true : q.suitability.kids === "suitable";
   return hasChildAge && isSafe;
 }
 

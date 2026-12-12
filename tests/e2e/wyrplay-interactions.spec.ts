@@ -186,8 +186,8 @@ test.describe("WYRPlay Real Browser Interactions & E2E Acceptance", () => {
       await page.goto("/");
       await expect(page.locator("[data-home-ready=true]")).toBeEnabled();
 
-      // 拦截投票 API 并模拟 500 故障
-      await page.route("**/api/wyr/vote", async (route) => {
+      // 拦截投票 API（含通用与儿童聚合投票）并模拟 500 故障
+      await page.route("**/api/wyr/{vote,kids-vote}", async (route) => {
         await route.fulfill({
           status: 500,
           contentType: "application/json",

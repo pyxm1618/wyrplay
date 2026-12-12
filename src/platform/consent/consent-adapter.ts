@@ -239,14 +239,37 @@ export function subscribeConsent(listener: () => void): () => void {
   };
 }
 
-export function showPrivacySettings(): void {
-  if (typeof window === "undefined") return;
+export type PrivacySettingsActionResult = "opened" | "navigated" | "unavailable";
+
+export function showPrivacySettings(options?: {
+  onUnavailable?: () => void;
+}): PrivacySettingsActionResult {
+  const onUnavailable =
+    typeof options?.onUnavailable === "function" ? options.onUnavailable : undefined;
+
+  if (typeof window === "undefined") {
+    onUnavailable?.();
+    return "unavailable";
+  }
 
   // If Google CMP runtime is present on the current page, queue revocation message directly
-  if (window.googlefc?.showRevocationMessage) {
+  if (typeof window.googlefc?.showRevocationMessage === "function") {
     const queue = (window.googlefc.callbackQueue = window.googlefc.callbackQueue || []);
     queue.push(window.googlefc.showRevocationMessage);
-    return;
+    return "opened";
+  }
+
+  // Avoid reloading `/` in a loop when already on the CMP host route without an available CMP dialog
+  let currentPathname = window.location.pathname ?? "";
+  try {
+    currentPathname = new URL(window.location.href, window.location.origin).pathname;
+  } catch {
+    // Keep window.location.pathname fallback
+  }
+
+  if (currentPathname === "/") {
+    onUnavailable?.();
+    return "unavailable";
   }
 
   // If CMP runtime is not loaded on this route (e.g. non-ad routes), safely navigate to CMP host route
@@ -254,9 +277,11 @@ export function showPrivacySettings(): void {
     const target = new URL("/", window.location.origin);
     target.searchParams.set("open-privacy-settings", "1");
     window.location.assign(target.toString());
+    return "navigated";
   } catch {
     // Fallback assignment
     window.location.href = "/?open-privacy-settings=1";
+    return "navigated";
   }
 }
 

@@ -12,6 +12,6 @@ export const seoConfig = {
   titleTemplate: "%s · Would You Rather",
   defaultDescription:
     "Browse Would You Rather questions for kids, adults, couples, friends and parties. Pick A or B, play instantly, and find the perfect dilemma for any group.",
-  defaultOgImage: "/og/default.svg",
+  defaultOgImage: "/og/default.png",
   releaseStatus: "reviewed",
 } as const satisfies SiteSeoConfig;

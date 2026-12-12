@@ -12,6 +12,7 @@ const groups = [
       ["kids", "Kids"],
       ["teens", "Teens"],
       ["adults", "Adults"],
+      ["4-6", "Ages 4–6"],
       ["7-9", "7–9"],
       ["10-12", "10–12"],
     ],
@@ -88,7 +89,7 @@ export function FinderFilters({
           {activeCount > 0 ? <span className="filter-count"> ({activeCount})</span> : null}
         </h2>
         <div className="filter-heading-actions">
-          <button className="clear-link" onClick={onClear}>
+          <button type="button" className="clear-link" onClick={onClear}>
             Clear all
           </button>
           <button
@@ -115,6 +116,7 @@ export function FinderFilters({
             <div className="filter-options">
               {group.items.map(([value, label]) => (
                 <button
+                  type="button"
                   key={value}
                   className={draft[group.key] === value ? "chosen" : ""}
                   aria-pressed={draft[group.key] === value}
@@ -132,6 +134,7 @@ export function FinderFilters({
           </section>
         ))}
         <button
+          type="button"
           className="apply-button black"
           onClick={() => {
             onApply();

@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import Link from "next/link";
+import { DocumentBoundaryLink as Link } from "@/components/navigation/document-boundary-link";
 import { Arrow } from "./home-art";
 import { rankLeaderboard, type LeaderboardResult } from "../domain/leaderboard";
 import { hasQuestionVisual } from "../data/question-visuals";

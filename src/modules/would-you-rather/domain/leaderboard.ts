@@ -12,6 +12,8 @@ export type LeaderboardSnapshot = {
   readonly entries: readonly LeaderboardEntry[];
   readonly totalVotes: number;
   readonly anonymousVoters: number;
+  readonly monthVoters?: number;
+  readonly weekVoters?: number;
   readonly generatedAt: string;
 };
 export type LeaderboardResult =

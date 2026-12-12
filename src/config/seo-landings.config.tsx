@@ -102,9 +102,19 @@ export const seoLandingPages: readonly SeoLandingConfig[] = [
             description: "Use audience, occasion, tone, difficulty, and keyword filters.",
           },
           {
+            label: "Play live dilemmas online",
+            href: "/play",
+            description: "Jump straight into quick rounds or launch Presenter Mode for groups.",
+          },
+          {
             label: "Create a printable question set",
             href: "/print",
             description: "Choose a question count, format, paper size, and export option.",
+          },
+          {
+            label: "Browse community leaderboards",
+            href: "/leaderboards",
+            description: "See the top-voted dilemmas ranked by real community votes.",
           },
           {
             label: "Return to WYRPlay home",
@@ -203,6 +213,21 @@ export const seoLandingPages: readonly SeoLandingConfig[] = [
             label: "See friends questions",
             href: "/would-you-rather-questions-for-friends",
             description: "Tailor-made questions for close buddy circles.",
+          },
+          {
+            label: "Play funny questions full-screen",
+            href: "/play?collection=funny",
+            description: "Launch distraction-free play with keyboard shortcuts and Presenter Mode.",
+          },
+          {
+            label: "Print a funny question set",
+            href: "/print?collection=funny",
+            description: "Export printable cards or sheets from the funny collection.",
+          },
+          {
+            label: "See top-voted leaderboards",
+            href: "/leaderboards",
+            description: "Explore the highest-voted questions across the community.",
           },
           {
             label: "Return to home page",
@@ -308,6 +333,21 @@ export const seoLandingPages: readonly SeoLandingConfig[] = [
             description: "Romantic and insightful relationship conversation starters.",
           },
           {
+            label: "Play hard questions full-screen",
+            href: "/play?collection=hard",
+            description: "Debate tough dilemmas with keyboard shortcuts and Presenter Mode.",
+          },
+          {
+            label: "Print a hard question set",
+            href: "/print?collection=hard",
+            description: "Build printable cards or sheets for dinner parties and debates.",
+          },
+          {
+            label: "See top-voted leaderboards",
+            href: "/leaderboards",
+            description: "Compare community votes on the toughest questions.",
+          },
+          {
             label: "Return to home page",
             href: "/",
             description: "Return to the main directory of Would You Rather questions.",
@@ -409,6 +449,21 @@ export const seoLandingPages: readonly SeoLandingConfig[] = [
             label: "Challenge hard dilemmas",
             href: "/hard-would-you-rather-questions",
             description: "High-stakes philosophical dilemmas.",
+          },
+          {
+            label: "Play friends questions full-screen",
+            href: "/play?collection=friends",
+            description: "Host game night in distraction-free mode or Presenter Mode.",
+          },
+          {
+            label: "Print a friends question deck",
+            href: "/print?collection=friends",
+            description: "Export cut-out cards or sheets for sleepovers and hangouts.",
+          },
+          {
+            label: "See top-voted leaderboards",
+            href: "/leaderboards",
+            description: "Check which dilemmas draw the biggest community votes.",
           },
           {
             label: "Return to home page",
@@ -516,6 +571,21 @@ export const seoLandingPages: readonly SeoLandingConfig[] = [
             label: "See friends questions",
             href: "/would-you-rather-questions-for-friends",
             description: "High-energy questions for double dates and social circles.",
+          },
+          {
+            label: "Play couples questions full-screen",
+            href: "/play?collection=couples",
+            description: "Play date-night rounds in a clean full-screen experience.",
+          },
+          {
+            label: "Print a couples question set",
+            href: "/print?collection=couples",
+            description: "Create printable cards for dinners, getaways, and road trips.",
+          },
+          {
+            label: "See top-voted leaderboards",
+            href: "/leaderboards",
+            description: "See which relationship and life dilemmas top the community votes.",
           },
           {
             label: "Return to home page",
