@@ -1,20 +1,48 @@
 import { siteConfig } from "@/config/site.config";
 
-const adsenseRoutes = new Set(["/"]);
-// Kids remains ad-free until verified TFCD/TFAT bootstrap is explicitly approved,
-// and stays a separate document boundary so ad or analytics context never crosses into Kids.
-const childDirectedBoundaryRoutes = new Set(["/would-you-rather-questions-for-kids"]);
+// Strictly general-audience editorial/discovery pages eligible for Google AdSense Auto Ads.
+// Interactive mixed-pool tools (/find-questions, /play, /print) remain ad-free so child age
+// filters and Kids question decks can never be served untagged general Auto Ads.
+const generalAdSenseRoutes = new Set([
+  "/",
+  "/leaderboards",
+  "/questions",
+  "/funny-would-you-rather-questions",
+  "/hard-would-you-rather-questions",
+  "/would-you-rather-questions-for-friends",
+  "/would-you-rather-questions-for-couples",
+]);
+
+// Kids uses a dedicated child-directed TFAT/TFCD manual ad unit (Auto Ads excluded)
+// and stays on a separate document boundary so general ad/analytics context never crosses into Kids.
+const childDirectedAdSenseRoutes = new Set(["/would-you-rather-questions-for-kids"]);
+
+type DocumentPolicyBucket = "general_adsense" | "kids_tfat" | "no_ads";
 
 function normalizedOrigin(value: string | undefined): string | undefined {
   return value?.replace(/\/+$/, "");
 }
 
+function policyBucket(pathname: string): DocumentPolicyBucket {
+  if (childDirectedAdSenseRoutes.has(pathname)) return "kids_tfat";
+  if (generalAdSenseRoutes.has(pathname)) return "general_adsense";
+  return "no_ads";
+}
+
+export function isGeneralAdSenseRoute(pathname: string): boolean {
+  return generalAdSenseRoutes.has(pathname);
+}
+
+export function isChildDirectedAdSenseRoute(pathname: string): boolean {
+  return childDirectedAdSenseRoutes.has(pathname);
+}
+
 export function isAdSenseRoute(pathname: string): boolean {
-  return adsenseRoutes.has(pathname);
+  return generalAdSenseRoutes.has(pathname) || childDirectedAdSenseRoutes.has(pathname);
 }
 
 export function isDocumentBoundaryRoute(pathname: string): boolean {
-  return adsenseRoutes.has(pathname) || childDirectedBoundaryRoutes.has(pathname);
+  return isAdSenseRoute(pathname);
 }
 
 export function isAdSenseRuntimeEnabled(): boolean {
@@ -31,7 +59,6 @@ export function isAdSenseRuntimeEnabled(): boolean {
 export function crossesDocumentBoundary(pathname: string, href: string): boolean {
   if (!href.startsWith("/") || href.startsWith("//")) return false;
   const target = href.split(/[?#]/)[0] || "/";
-  return (
-    target !== pathname && (isDocumentBoundaryRoute(pathname) || isDocumentBoundaryRoute(target))
-  );
+  if (target === pathname) return false;
+  return policyBucket(pathname) !== policyBucket(target);
 }

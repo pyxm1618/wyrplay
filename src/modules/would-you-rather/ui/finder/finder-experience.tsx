@@ -9,6 +9,7 @@ import {
   type FinderCriteria,
 } from "../../domain/finder";
 import { useRouter } from "next/navigation";
+import { crossesDocumentBoundary } from "@/platform/advertising/adsense-routes";
 import { finderSessionKey, parseFinderSession, questionPoolUrl } from "../../domain/play-session";
 import { useSavedQuestions } from "../use-saved-questions";
 
@@ -235,7 +236,12 @@ export function FinderExperience({
     } catch {
       // Storage may be unavailable in restricted browsing modes; proceed with navigation.
     }
-    router.push(questionPoolUrl(print ? "/print" : "/play", pool, present));
+    const targetUrl = questionPoolUrl(print ? "/print" : "/play", pool, present);
+    if (crossesDocumentBoundary("/find-questions", targetUrl)) {
+      window.location.assign(targetUrl);
+      return;
+    }
+    router.push(targetUrl);
   }
 
   function popularSearch(value: (typeof popularSearches)[number][1]) {

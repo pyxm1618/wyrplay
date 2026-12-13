@@ -76,8 +76,9 @@ function getStaticInlineHashes(): readonly string[] {
 
 export function proxy(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
-  const adsense = isAdSenseRuntimeEnabled() && isAdSenseRoute(pathname);
-  const isDynamic = isDynamicRoute(pathname);
+  const isAdSensePage = isAdSenseRoute(pathname);
+  const adsense = isAdSenseRuntimeEnabled() && isAdSensePage;
+  const isDynamic = isDynamicRoute(pathname) || isAdSensePage;
   const nonce = isDynamic ? createNonce() : undefined;
   const hashes = !isDynamic ? getStaticInlineHashes() : undefined;
 

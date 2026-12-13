@@ -1,5 +1,6 @@
 import { connection } from "next/server";
 
+import { AdSenseSiteCode } from "@/components/advertising/adsense-site-code";
 import { routeRegistry } from "@/config/routes.config";
 import {
   LeaderboardPage,
@@ -8,6 +9,7 @@ import {
   type LeaderboardSnapshot,
 } from "@/modules/would-you-rather";
 import { getLeaderboardSnapshot } from "@/modules/would-you-rather/server";
+import { isAdSenseRuntimeEnabled } from "@/platform/advertising/adsense-routes";
 import { createLogger } from "@/platform/observability/logger";
 import { summarizeErrorForLogging } from "@/platform/observability/redact";
 import { currentSeoEnvironment } from "@/platform/seo/environment-policy";
@@ -45,5 +47,10 @@ export default async function LeaderboardsRoute() {
     // Do not turn database failures into zero votes or expose database details.
     result = { status: "unavailable" };
   }
-  return <LeaderboardPage result={result} />;
+  return (
+    <>
+      {isAdSenseRuntimeEnabled() && <AdSenseSiteCode />}
+      <LeaderboardPage result={result} />
+    </>
+  );
 }

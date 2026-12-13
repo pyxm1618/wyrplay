@@ -1,6 +1,6 @@
 /* eslint-disable @next/next/no-img-element -- Tiny decorative screenshot crops stay native where optimization has no material benefit. */
 import Image from "next/image";
-import Link from "next/link";
+import { DocumentBoundaryLink as Link } from "@/components/navigation/document-boundary-link";
 import { FinderIcon } from "./icon";
 export function FinderDecoration() {
   const art = [["bottom-band", "bottom-band-art"]] as const;
