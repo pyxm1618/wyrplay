@@ -122,6 +122,27 @@ const BADGES: readonly Badge[] = [
     width: 190,
     height: 58,
   },
+  {
+    href: "https://sumodir.com",
+    src: "https://sumodir.com/badge.png",
+    alt: "Featured on SumoDir",
+    width: 200,
+    height: 54,
+  },
+  {
+    href: "https://tooldirs.com",
+    src: "https://tooldirs.com/badge/badge_light.svg",
+    alt: "Featured on ToolDirs",
+    width: 139,
+    height: 44,
+  },
+  {
+    href: "https://hicyou.com",
+    src: "https://hicyou.com/badge/featured-light.svg",
+    alt: "Featured on HiCyou",
+    width: 150,
+    height: 44,
+  },
 ] as const;
 
 function BadgeGroup({ clone }: Readonly<{ clone: boolean }>) {
