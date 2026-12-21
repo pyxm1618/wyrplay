@@ -143,6 +143,13 @@ const BADGES: readonly Badge[] = [
     width: 150,
     height: 44,
   },
+  {
+    href: "https://smollaunch.com",
+    src: "https://smollaunch.com/badges/featured.svg",
+    alt: "WYR Play — Featured on Smol Launch",
+    width: 250,
+    height: 60,
+  },
 ] as const;
 
 function BadgeGroup({ clone }: Readonly<{ clone: boolean }>) {
