@@ -34,6 +34,7 @@ describe("buildContentSecurityPolicy", () => {
     expect(imageDirective).toContain("https://sumodir.com");
     expect(imageDirective).toContain("https://tooldirs.com");
     expect(imageDirective).toContain("https://hicyou.com");
+    expect(imageDirective).toContain("https://smollaunch.com");
   });
 
   it("admits only enabled third-party analytics and Turnstile origins", () => {

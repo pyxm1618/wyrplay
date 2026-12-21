@@ -75,6 +75,7 @@ export function buildContentSecurityPolicy(input: ContentSecurityPolicyInput): s
         "https://sumodir.com",
         "https://tooldirs.com",
         "https://hicyou.com",
+        "https://smollaunch.com",
         "data:",
         "blob:",
         ...(input.analytics.ga4

@@ -115,9 +115,16 @@ const EXPECTED_BADGES = [
     width: "150",
     height: "44",
   },
+  {
+    href: "https://smollaunch.com",
+    src: "https://smollaunch.com/badges/featured.svg",
+    alt: "WYR Play — Featured on Smol Launch",
+    width: "250",
+    height: "60",
+  },
 ] as const;
 
-test("homepage badge marquee is server-rendered below footer with fifteen primary badges in order", async ({
+test("homepage badge marquee is server-rendered below footer with sixteen primary badges in order", async ({
   browser,
 }) => {
   const context = await browser.newContext({ javaScriptEnabled: false });
@@ -129,7 +136,7 @@ test("homepage badge marquee is server-rendered below footer with fifteen primar
   await expect(page.locator(viewportSelector)).toBeVisible();
 
   const primaryLinks = page.locator(`${primaryGroupSelector} > a`);
-  await expect(primaryLinks).toHaveCount(15);
+  await expect(primaryLinks).toHaveCount(16);
 
   for (const [index, badge] of EXPECTED_BADGES.entries()) {
     const link = primaryLinks.nth(index);
@@ -187,11 +194,11 @@ test("marquee is a single seamless row with non-focusable cloned groups", async 
 
   for (const clone of await page.locator(cloneGroupSelector).all()) {
     await expect(clone).toHaveAttribute("aria-hidden", "true");
-    await expect(clone.locator("> a")).toHaveCount(15);
-    await expect(clone.locator("> a[tabindex='-1']")).toHaveCount(15);
+    await expect(clone.locator("> a")).toHaveCount(16);
+    await expect(clone.locator("> a[tabindex='-1']")).toHaveCount(16);
   }
-  await expect(page.locator(`${viewportSelector} a[tabindex='-1']`)).toHaveCount(45);
-  await expect(page.locator(`${viewportSelector} a`)).toHaveCount(60);
+  await expect(page.locator(`${viewportSelector} a[tabindex='-1']`)).toHaveCount(48);
+  await expect(page.locator(`${viewportSelector} a`)).toHaveCount(64);
 
   const layout = await page.evaluate(() => {
     const track = document.querySelector<HTMLElement>("[data-home-badge-marquee='track']")!;
@@ -279,7 +286,7 @@ test("prefers-reduced-motion disables animation and hides cloned groups", async 
   await page.goto("/");
 
   await expect(page.locator(primaryGroupSelector)).toBeVisible();
-  await expect(page.locator(`${primaryGroupSelector} > a`)).toHaveCount(15);
+  await expect(page.locator(`${primaryGroupSelector} > a`)).toHaveCount(16);
   await expect(page.locator(cloneGroupSelector)).toHaveCount(3);
 
   const reduced = await page.evaluate(() => {
